@@ -2,21 +2,24 @@ const fs = require("fs");
 const { XMLParser, XMLBuilder } = require("fast-xml-parser");
 
 const INPUT_FILE = "input.gpx";
+const OUTPUT_FILE = "_adjusted.gpx";
+const ARGS_START_INDEX = 2;
+const ARGS_LENGTH = 1;
 
 function main() {
-    const args = process.argv.slice(2);
+    const args = process.argv.slice(ARGS_START_INDEX);
 
-    if (args.length !== 2) {
+    if (args.length !== ARGS_LENGTH) {
         console.log(`
 Usage:
 
-    node index.js adjust <seconds>
+    node index.js adjust:<seconds>
 
 Examples:
 
-    node index.js adjust -30
-    node index.js adjust -15
-    node index.js adjust +30
+    node index.js adjust:-30
+    node index.js adjust:-15
+    node index.js adjust:+30
 
 Meaning:
 
@@ -28,8 +31,8 @@ Meaning:
         process.exit(1);
     }
 
-    const command = args[0];
-    const adjustmentSeconds = Number(args[1]);
+    const [command, adjustment] = args[0].split(":");
+    const adjustmentSeconds = Number(adjustment);
 
     if (command !== "adjust") {
         console.error(`Unknown command: ${command}`);
@@ -37,9 +40,7 @@ Meaning:
     }
 
     if (!Number.isFinite(adjustmentSeconds)) {
-        console.error(
-            "Adjustment must be a number, e.g. -30 or +30"
-        );
+        console.error("Adjustment must be a number, e.g. -30 or +30");
         process.exit(1);
     }
 
@@ -52,7 +53,7 @@ function adjustGPX(adjustmentSeconds) {
         process.exit(1);
     }
 
-    const outputFile = INPUT_FILE.replace(/\.gpx$/i, "_adjusted.gpx");
+    const outputFile = INPUT_FILE.replace(/\.gpx$/i, OUTPUT_FILE);
 
     console.log("");
     console.log(`Input file  : ${INPUT_FILE}`);
@@ -111,7 +112,6 @@ function adjustGPX(adjustmentSeconds) {
      */
     const points = trackPoints.map(node => {
         const attributes = node[":@"] || {};
-
         const lat = Number(attributes["@_lat"]);
         const lon = Number(attributes["@_lon"]);
 
@@ -214,16 +214,12 @@ function adjustGPX(adjustmentSeconds) {
     fs.writeFileSync(outputFile, output, "utf8");
 
     const totalAdjustmentSeconds = adjustmentSeconds * totalDistanceKm;
-    const originalDurationSeconds =
-        (points[points.length - 1].originalTime - points[0].originalTime) / 1000;
-    const newDurationSeconds =
-        (points[points.length - 1]._newTime - points[0]._newTime) / 1000;
+    const originalDurationSeconds = (points[points.length - 1].originalTime - points[0].originalTime) / 1000;
+    const newDurationSeconds = (points[points.length - 1]._newTime - points[0]._newTime) / 1000;
 
     console.log("");
     console.log("Completed successfully.");
-    console.log(
-        `Original duration : ${formatDuration(originalDurationSeconds)}`
-    );
+    console.log(`Original duration : ${formatDuration(originalDurationSeconds)}`);
     console.log(`New duration      : ${formatDuration(newDurationSeconds)}`);
     console.log(
         `Time difference   : ${formatDuration(Math.abs(totalAdjustmentSeconds))} ${
