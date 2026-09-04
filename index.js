@@ -362,9 +362,7 @@ function phdGPX(laps) {
     const trackPoints = [];
 
     function findTrackPoints(nodes) {
-        if (!Array.isArray(nodes)) {
-            return;
-        }
+        if (!Array.isArray(nodes)) return;
 
         for (const node of nodes) {
             if (node.trkpt) {
@@ -425,9 +423,7 @@ function phdGPX(laps) {
                     child => child && child["gpxtpx:hr"]
                 );
 
-                return hrNode
-                    ? Number(hrNode["gpxtpx:hr"][0])
-                    : null;
+                return hrNode ? Number(hrNode["gpxtpx:hr"][0]) : null;
             })()
         };
     });
@@ -452,7 +448,6 @@ function phdGPX(laps) {
 
     function paceToSeconds(pace) {
         const [minutes, seconds] = pace.split(":").map(Number);
-
         return minutes * 60 + seconds;
     }
 
@@ -501,77 +496,63 @@ function phdGPX(laps) {
     });
 
     /*
-     * Map every GPX point to a target lap.
+     * Calculate Natural Time Scaling + HR Updates Per Lap.
      */
-    const startTime = points[0].originalTime;
+    let currentTargetTimeMs = points[0].originalTime;
 
-    for (const point of points) {
-        const distanceKm = point.distance / 1000;
+    for (let lapIndex = 0; lapIndex < laps.length; lapIndex++) {
+        const lap = laps[lapIndex];
+        const group = lapPointGroups[lapIndex];
 
-        let lap = null;
-        let lapIndex = -1;
+        if (!group || group.length === 0) continue;
 
-        for (const candidate of laps) {
-            if (distanceKm <= candidate._endDistance) {
-                lap = candidate;
-                lapIndex = laps.indexOf(candidate);
-                break;
-            }
-        }
+        const targetLapDurationMs = Number(lap.d) * lap._paceSeconds * 1000;
+        const firstPointOrigTime = group[0].originalTime;
+        const lastPointOrigTime = group[group.length - 1].originalTime;
+        const origLapDurationMs = lastPointOrigTime - firstPointOrigTime;
 
-        if (!lap) {
-            continue;
-        }
+        // Calculate time scaling ratio for this lap
+        const scaleRatio = origLapDurationMs > 0 ? targetLapDurationMs / origLapDurationMs : 1;
 
-        const lapDistance = Math.max(0, distanceKm - lap._startDistance);
-        const distanceWithinLap = Math.min(lapDistance, Number(lap.d));
-        const lapElapsedSeconds = distanceWithinLap * lap._paceSeconds;
+        for (let ptIdx = 0; ptIdx < group.length; ptIdx++) {
+            const point = group[ptIdx];
 
-        let previousLapsSeconds = 0;
+            // Natural scaled timestamp based on original relative timing
+            const origElapsedInLap = point.originalTime - firstPointOrigTime;
+            point._newTime = currentTargetTimeMs + origElapsedInLap * scaleRatio;
 
-        for (const previousLap of laps) {
-            if (previousLap === lap) {
-                break;
-            }
+            // Apply HR
+            const extensions = point.node.trkpt.find(child => child && child.extensions);
 
-            previousLapsSeconds += Number(previousLap.d) * previousLap._paceSeconds;
-        }
-
-        const targetElapsedSeconds = previousLapsSeconds + lapElapsedSeconds;
-        point._newTime = startTime + targetElapsedSeconds * 1000;
-
-        /*
-         * Update HR using fluctuating HR pattern.
-         */
-        const extensions = point.node.trkpt.find(child => child && child.extensions);
-
-        if (extensions) {
-            const trackPointExtension = extensions.extensions?.find(
-                child => child && child["gpxtpx:TrackPointExtension"]
-            );
-
-            if (trackPointExtension) {
-                const hrNode = trackPointExtension["gpxtpx:TrackPointExtension"]?.find(
-                    child => child && child["gpxtpx:hr"]
+            if (extensions) {
+                const trackPointExtension = extensions.extensions?.find(
+                    child => child && child["gpxtpx:TrackPointExtension"]
                 );
 
-                if (hrNode) {
-                    const pointIndex = lapPointGroups[lapIndex].indexOf(point);
-                    const generatedHR = lapHRValues[lapIndex][pointIndex];
+                if (trackPointExtension) {
+                    const hrNode = trackPointExtension["gpxtpx:TrackPointExtension"]?.find(
+                        child => child && child["gpxtpx:hr"]
+                    );
 
-                    if (generatedHR !== undefined) {
-                        hrNode["gpxtpx:hr"][0] = String(generatedHR);
+                    if (hrNode) {
+                        const generatedHR = lapHRValues[lapIndex][ptIdx];
+                        if (generatedHR !== undefined) {
+                            hrNode["gpxtpx:hr"][0] = String(generatedHR);
+                        }
                     }
                 }
             }
+
+            const timeNode = point.node.trkpt.find(child => child && child.time);
+            updateTimeNode(timeNode, point._newTime);
         }
 
-        const timeNode = point.node.trkpt.find(child => child && child.time);
-        updateTimeNode(timeNode, point._newTime);
+        // Advance start time offset for the next lap
+        currentTargetTimeMs += targetLapDurationMs;
     }
 
     /*
-     * Continue the remaining distance using the original GPX timing offset.
+     * Continue any remaining distance beyond PHD target using original relative timing.
      */
     const phdDistanceKm = cumulativeTargetDistance;
     const phdPoints = points.filter(
@@ -586,9 +567,7 @@ function phdGPX(laps) {
         for (const point of points) {
             const distanceKm = point.distance / 1000;
 
-            if (distanceKm <= phdDistanceKm) {
-                continue;
-            }
+            if (distanceKm <= phdDistanceKm) continue;
 
             const originalOffset = point.originalTime - originalLastPhdTime;
             point._newTime = modifiedLastPhdTime + originalOffset;
