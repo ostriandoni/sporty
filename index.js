@@ -9,24 +9,18 @@ const ARGS_LENGTH = 1;
 function main() {
     const args = process.argv.slice(ARGS_START_INDEX);
 
-    if (args.length !== ARGS_LENGTH) {
+    if (args.length < ARGS_LENGTH) {
         console.log(`
 Usage:
 
     node index.js adjust:<seconds>
-    node index.js phd:<json_laps>
+    node index.js phd:<json_or_file>
 
 Examples:
 
     node index.js adjust:-30
-    node index.js adjust:-15
-    node index.js adjust:+30
-
-Meaning:
-
-    -30 = 30 seconds faster per km
-    -15 = 15 seconds faster per km
-    +30 = 30 seconds slower per km
+    node index.js phd:laps.json
+    node index.js phd:[{"p":"6:12","h":130,"d":1.00}]
         `);
 
         process.exit(1);
@@ -42,8 +36,26 @@ Meaning:
         }
         adjustGPX(adjustmentSeconds);
     } else if (input.startsWith("phd:")) {
-        const json = input.substring("phd:".length);
-        const laps = JSON.parse(json);
+        const rawArg = input.substring("phd:".length).trim();
+        let laps;
+
+        if (fs.existsSync(rawArg)) {
+            try {
+                const fileContent = fs.readFileSync(rawArg, "utf8");
+                laps = JSON.parse(fileContent);
+            } catch (err) {
+                console.error(`Failed to read or parse JSON file: ${rawArg}`);
+                process.exit(1);
+            }
+        } else {
+            try {
+                laps = JSON.parse(rawArg);
+            } catch (err) {
+                console.error("Failed to parse JSON string. Consider using a JSON file instead (e.g. node index.js phd:laps.json)");
+                process.exit(1);
+            }
+        }
+
         phdGPX(laps);
     } else {
         console.error("Unknown command.");
@@ -75,9 +87,6 @@ function adjustGPX(adjustmentSeconds) {
 
     const gpx = parser.parse(xml);
 
-    /*
-     * Find all <trkpt> elements safely.
-     */
     const trackPoints = [];
 
     function findTrackPoints(nodes) {
@@ -110,9 +119,6 @@ function adjustGPX(adjustmentSeconds) {
 
     console.log(`Track points: ${trackPoints.length}`);
 
-    /*
-     * Extract coordinates and timestamps.
-     */
     const points = trackPoints.map(node => {
         const attributes = node[":@"] || {};
         const lat = Number(attributes["@_lat"]);
@@ -143,9 +149,6 @@ function adjustGPX(adjustmentSeconds) {
         };
     });
 
-    /*
-     * Calculate cumulative distance.
-     */
     points[0].distance = 0;
 
     for (let i = 1; i < points.length; i++) {
@@ -167,9 +170,6 @@ function adjustGPX(adjustmentSeconds) {
 
     console.log(`Distance    : ${totalDistanceKm.toFixed(2)} km`);
 
-    /*
-     * Calculate adjusted timestamps.
-     */
     const startTime = points[0].originalTime;
 
     for (let i = 0; i < points.length; i++) {
@@ -187,22 +187,9 @@ function adjustGPX(adjustmentSeconds) {
         }
     }
 
-    /*
-     * Update <time> nodes in preserved order structure.
-     */
     for (const point of points) {
         const timeNode = point.node.trkpt.find(child => child && child.time);
-        const isoString = toSafeISOString(point?._newTime);
-
-        if (
-            typeof timeNode.time[0] === "object" &&
-            timeNode.time[0] !== null &&
-            "#text" in timeNode.time[0]
-        ) {
-            timeNode.time[0]["#text"] = isoString;
-        } else {
-            timeNode.time[0] = isoString;
-        }
+        updateTimeNode(timeNode, point?._newTime);
     }
 
     const builder = new XMLBuilder({
@@ -274,6 +261,21 @@ function toSafeISOString(val) {
     if (!val) return null;
     const d = new Date(val);
     return !isNaN(d.getTime()) ? d.toISOString() : null;
+}
+
+function updateTimeNode(timeNode, timeMs) {
+    const isoString = toSafeISOString(timeMs);
+    if (!isoString || !timeNode || !timeNode.time) return;
+
+    if (
+        typeof timeNode.time[0] === "object" &&
+        timeNode.time[0] !== null &&
+        "#text" in timeNode.time[0]
+    ) {
+        timeNode.time[0]["#text"] = isoString;
+    } else {
+        timeNode.time[0] = isoString;
+    }
 }
 
 function generateNaturalHR(targetHR, originalHRs) {
@@ -384,32 +386,43 @@ function phdGPX(laps) {
     }
 
     /*
-     * Extract GPS + original timestamp + original HR.
+     * Extract GPS + original timestamp + original HR safely.
      */
     const points = trackPoints.map(node => {
         const attributes = node[":@"] || {};
         const lat = Number(attributes["@_lat"]);
         const lon = Number(attributes["@_lon"]);
-        const timeNode = node.trkpt.find(child => child.time);
+        const timeNode = node.trkpt.find(child => child && child.time);
 
         if (!timeNode) {
             throw new Error("Track point missing <time>.");
+        }
+
+        const rawTime =
+            typeof timeNode.time[0] === "object" && timeNode.time[0] !== null
+                ? timeNode.time[0]["#text"]
+                : timeNode.time[0];
+
+        const originalTime = new Date(rawTime).getTime();
+
+        if (isNaN(originalTime)) {
+            throw new Error(`Invalid date value found: ${rawTime}`);
         }
 
         return {
             node,
             lat,
             lon,
-            originalTime: new Date(timeNode.time[0]).getTime(),
+            originalTime,
             originalHR: (() => {
-                const extensions = node.trkpt.find(child => child.extensions);
+                const extensions = node.trkpt.find(child => child && child.extensions);
 
                 const trackPointExtension = extensions?.extensions?.find(
-                    child => child["gpxtpx:TrackPointExtension"]
+                    child => child && child["gpxtpx:TrackPointExtension"]
                 );
 
                 const hrNode = trackPointExtension?.["gpxtpx:TrackPointExtension"]?.find(
-                    child => child["gpxtpx:hr"]
+                    child => child && child["gpxtpx:hr"]
                 );
 
                 return hrNode
@@ -506,8 +519,6 @@ function phdGPX(laps) {
             }
         }
 
-        // Beyond PHD target distance:
-        // leave the original timestamp and HR untouched for now.
         if (!lap) {
             continue;
         }
@@ -532,16 +543,16 @@ function phdGPX(laps) {
         /*
          * Update HR using fluctuating HR pattern.
          */
-        const extensions = point.node.trkpt.find(child => child.extensions);
+        const extensions = point.node.trkpt.find(child => child && child.extensions);
 
         if (extensions) {
-            const trackPointExtension = extensions.extensions.find(
-                child => child["gpxtpx:TrackPointExtension"]
+            const trackPointExtension = extensions.extensions?.find(
+                child => child && child["gpxtpx:TrackPointExtension"]
             );
 
             if (trackPointExtension) {
-                const hrNode = trackPointExtension["gpxtpx:TrackPointExtension"].find(
-                    child => child["gpxtpx:hr"]
+                const hrNode = trackPointExtension["gpxtpx:TrackPointExtension"]?.find(
+                    child => child && child["gpxtpx:hr"]
                 );
 
                 if (hrNode) {
@@ -555,12 +566,12 @@ function phdGPX(laps) {
             }
         }
 
-        const timeNode = point.node.trkpt.find(child => child.time);
-        timeNode.time[0] = new Date(point._newTime).toISOString();
+        const timeNode = point.node.trkpt.find(child => child && child.time);
+        updateTimeNode(timeNode, point._newTime);
     }
 
     /*
-     * Continue the remaining distance using the original GPX timing.
+     * Continue the remaining distance using the original GPX timing offset.
      */
     const phdDistanceKm = cumulativeTargetDistance;
     const phdPoints = points.filter(
@@ -582,10 +593,8 @@ function phdGPX(laps) {
             const originalOffset = point.originalTime - originalLastPhdTime;
             point._newTime = modifiedLastPhdTime + originalOffset;
 
-            const timeNode = point.node.trkpt.find(child => child.time);
-            if (timeNode) {
-                timeNode.time[0] = new Date(point._newTime).toISOString();
-            }
+            const timeNode = point.node.trkpt.find(child => child && child.time);
+            updateTimeNode(timeNode, point._newTime);
         }
     }
 
@@ -600,9 +609,6 @@ function phdGPX(laps) {
 
     fs.writeFileSync(outputFile, output, "utf8");
 
-    /*
-     * Remove temporary properties.
-     */
     for (const lap of laps) {
         delete lap._paceSeconds;
         delete lap._startDistance;
@@ -610,7 +616,7 @@ function phdGPX(laps) {
     }
 
     console.log("");
-    console.log("PHD completed.");
+    console.log("PHD completed successfully.");
     console.log(`Created: ${outputFile}`);
     console.log("");
 }
