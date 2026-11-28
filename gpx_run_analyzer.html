@@ -66,6 +66,16 @@
     .animate-pulse-soft {
       animation: pulse-soft 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
     }
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+    }
+    .canvas-wrapper canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 selection:bg-orange-500 selection:text-white">
@@ -356,8 +366,8 @@
             </div>
           </div>
 
-          <div class="relative flex-1 min-h-[340px] sm:min-h-[380px] bg-slate-50 dark:bg-slate-950/70 p-3 flex items-center justify-center">
-            <canvas id="route-canvas" class="w-full h-full rounded-xl cursor-crosshair"></canvas>
+          <div class="canvas-wrapper h-[340px] sm:h-[380px] bg-slate-50 dark:bg-slate-950/70 p-3">
+            <canvas id="route-canvas" class="rounded-xl cursor-crosshair"></canvas>
 
             <!-- Floating Map Legend & Live Hover Readout -->
             <div class="absolute bottom-5 left-5 right-5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
@@ -399,8 +409,8 @@
           </div>
 
           <!-- HTML5 Canvas Chart Area -->
-          <div class="relative flex-1 min-h-[300px] sm:min-h-[340px] w-full bg-slate-50/60 dark:bg-slate-950/50 rounded-xl border border-slate-200/70 dark:border-slate-800/80 p-2">
-            <canvas id="telemetry-canvas" class="w-full h-full cursor-crosshair"></canvas>
+          <div class="canvas-wrapper h-[300px] sm:h-[340px] bg-slate-50/60 dark:bg-slate-950/50 rounded-xl border border-slate-200/70 dark:border-slate-800/80 p-2">
+            <canvas id="telemetry-canvas" class="cursor-crosshair"></canvas>
 
             <!-- Floating Telemetry Tooltip -->
             <div id="chart-tooltip" class="hidden pointer-events-none absolute top-3 left-3 bg-slate-900/95 text-white px-3 py-2 rounded-xl text-xs font-mono shadow-xl border border-slate-700 space-y-0.5 z-10">
@@ -1169,17 +1179,21 @@
 
       const parent = canvas.parentElement;
       const dpr = window.devicePixelRatio || 1;
-      const rect = parent.getBoundingClientRect();
-      const width = Math.max(280, rect.width - 16);
-      const height = Math.max(260, rect.height - 16);
+      const style = getComputedStyle(parent);
+      const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      const width = Math.max(280, Math.floor(parent.clientWidth - padX));
+      const height = Math.max(260, Math.floor(parent.clientHeight - padY));
 
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
+      const targetW = Math.round(width * dpr);
+      const targetH = Math.round(height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
 
       const ctx = canvas.getContext('2d');
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
       const isDark = document.documentElement.classList.contains('dark');
@@ -1427,17 +1441,21 @@
 
       const parent = canvas.parentElement;
       const dpr = window.devicePixelRatio || 1;
-      const rect = parent.getBoundingClientRect();
-      const width = Math.max(260, rect.width - 24);
-      const height = Math.max(300, rect.height - 24);
+      const style = getComputedStyle(parent);
+      const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      const width = Math.max(260, Math.floor(parent.clientWidth - padX));
+      const height = Math.max(300, Math.floor(parent.clientHeight - padY));
 
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
+      const targetW = Math.round(width * dpr);
+      const targetH = Math.round(height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
 
       const ctx = canvas.getContext('2d');
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
       const isDark = document.documentElement.classList.contains('dark');
