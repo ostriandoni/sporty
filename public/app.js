@@ -1,0 +1,458 @@
+(() => {
+  // Replace with your Supabase Project URL and Publishable Key (sb_publishable_...)
+  const SUPABASE_URL = window.__SUPABASE_URL__ || 'https://yavgggmvbkvkguhhnfch.supabase.co';
+  const SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY__ || 'sb_publishable_VQ2ZIEmAODyBDyy0VExb5A_h8OPl1pi';
+
+  const supabaseClient =
+    window.supabase && !SUPABASE_URL.includes('YOUR_PROJECT_REF')
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+  const SAMPLE_LAPS = [
+    { p: '6:12', h: 130, d: 1.0 },
+    { p: '6:07', h: 152, d: 1.0 },
+    { p: '5:51', h: 154, d: 1.0 },
+    { p: '5:39', h: 158, d: 1.0 },
+    { p: '5:55', h: 158, d: 1.0 },
+    { p: '5:52', h: 154, d: 1.0 },
+    { p: '5:55', h: 154, d: 0.09 }
+  ];
+
+  const state = {
+    authMode: 'login',
+    session: null,
+    activeTool: null,
+    lastDownload: null,
+    deferredInstallPrompt: null
+  };
+
+  const els = {
+    authView: document.getElementById('auth-view'),
+    appView: document.getElementById('app-view'),
+    tabLogin: document.getElementById('tab-login'),
+    tabRegister: document.getElementById('tab-register'),
+    authForm: document.getElementById('auth-form'),
+    authEmail: document.getElementById('auth-email'),
+    authPassword: document.getElementById('auth-password'),
+    authSubmitBtn: document.getElementById('auth-submit-btn'),
+    userEmailBadge: document.getElementById('user-email-badge'),
+    btnLogout: document.getElementById('btn-logout'),
+    btnInstallPwa: document.getElementById('btn-install-pwa'),
+    landingView: document.getElementById('landing-view'),
+    workspaceView: document.getElementById('workspace-view'),
+    workspaceBadge: document.getElementById('workspace-badge'),
+    btnHome: document.getElementById('btn-home'),
+    btnBackHome: document.getElementById('btn-back-home'),
+    toolSearch: document.getElementById('tool-search'),
+    panels: {
+      adjust: document.getElementById('panel-adjust'),
+      phd: document.getElementById('panel-phd'),
+      merge: document.getElementById('panel-merge')
+    },
+    formAdjust: document.getElementById('form-adjust'),
+    adjustFile: document.getElementById('adjust-file'),
+    adjustFileMeta: document.getElementById('adjust-file-meta'),
+    adjustSeconds: document.getElementById('adjust-seconds'),
+    formPhd: document.getElementById('form-phd'),
+    phdGpxFile: document.getElementById('phd-gpx-file'),
+    phdGpxMeta: document.getElementById('phd-gpx-meta'),
+    phdLapsFile: document.getElementById('phd-laps-file'),
+    phdLapsJson: document.getElementById('phd-laps-json'),
+    lapPace: document.getElementById('lap-pace'),
+    lapHr: document.getElementById('lap-hr'),
+    lapDist: document.getElementById('lap-dist'),
+    btnAddLapRow: document.getElementById('btn-add-lap-row'),
+    btnLoadSampleLaps: document.getElementById('btn-load-sample-laps'),
+    btnClearLapsJson: document.getElementById('btn-clear-laps-json'),
+    formMerge: document.getElementById('form-merge'),
+    mergeGpx1: document.getElementById('merge-gpx-1'),
+    mergeGpx2: document.getElementById('merge-gpx-2'),
+    mergeGpx1Preview: document.getElementById('merge-gpx1-preview'),
+    mergeGpx2Preview: document.getElementById('merge-gpx2-preview'),
+    mergeStitchPreview: document.getElementById('merge-stitch-preview'),
+    stitchLine1: document.getElementById('stitch-line-1'),
+    stitchLine2: document.getElementById('stitch-line-2'),
+    resultBox: document.getElementById('result-box'),
+    resultFilename: document.getElementById('result-filename'),
+    resultSummary: document.getElementById('result-summary'),
+    btnDownloadResult: document.getElementById('btn-download-result'),
+    toastContainer: document.getElementById('toast-container')
+  };
+
+  function showToast(message, type = 'info') {
+    const colors = {
+      info: 'bg-slate-800 border-sky-500/50 text-slate-100',
+      success: 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200',
+      error: 'bg-rose-950/90 border-rose-500/60 text-rose-200'
+    };
+    const item = document.createElement('div');
+    item.className = `px-4 py-3 rounded-xl border text-xs font-medium shadow-xl transition ${colors[type] || colors.info}`;
+    item.textContent = message;
+    els.toastContainer.appendChild(item);
+    setTimeout(() => {
+      item.style.opacity = '0';
+      setTimeout(() => item.remove(), 250);
+    }, 3500);
+  }
+
+  function setAuthMode(mode) {
+    state.authMode = mode;
+    if (mode === 'login') {
+      els.tabLogin.className = 'py-2 text-sm font-medium rounded-lg bg-sky-600 text-white transition cursor-pointer';
+      els.tabRegister.className = 'py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white transition cursor-pointer';
+      els.authSubmitBtn.textContent = 'Sign In';
+    } else {
+      els.tabRegister.className = 'py-2 text-sm font-medium rounded-lg bg-sky-600 text-white transition cursor-pointer';
+      els.tabLogin.className = 'py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white transition cursor-pointer';
+      els.authSubmitBtn.textContent = 'Create Account';
+    }
+  }
+
+  function renderAuthGate() {
+    const loggedIn = Boolean(state.session?.user);
+    els.authView.classList.toggle('hidden', loggedIn);
+    els.appView.classList.toggle('hidden', !loggedIn);
+    if (loggedIn) {
+      els.userEmailBadge.textContent = state.session.user.email || 'Authenticated User';
+      showLanding();
+    }
+  }
+
+  function showLanding() {
+    state.activeTool = null;
+    els.workspaceView.classList.add('hidden');
+    els.landingView.classList.remove('hidden');
+    els.resultBox.classList.add('hidden');
+  }
+
+  function openTool(toolName) {
+    if (!els.panels[toolName]) return;
+
+    state.activeTool = toolName;
+    els.landingView.classList.add('hidden');
+    els.workspaceView.classList.remove('hidden');
+    els.resultBox.classList.add('hidden');
+
+    const labels = {
+      adjust: 'TOOL: TIME ADJUST (1 GPX)',
+      phd: 'TOOL: PACE x HR x DISTANCE',
+      merge: 'TOOL: GPX STITCHER (2 GPX)'
+    };
+    els.workspaceBadge.textContent = labels[toolName] || toolName.toUpperCase();
+
+    Object.entries(els.panels).forEach(([key, panel]) => {
+      panel.classList.toggle('hidden', key !== toolName);
+    });
+  }
+
+  async function inspectGPXFile(file) {
+    if (!file) return null;
+    const text = await file.text();
+    const matches = [...text.matchAll(/<time\b[^>]*>([\s\S]*?)<\/time>/gi)];
+    const validTimes = matches
+      .map((m) => m[1].trim())
+      .filter((t) => !Number.isNaN(Date.parse(t)));
+
+    return {
+      name: file.name,
+      sizeKb: (file.size / 1024).toFixed(1),
+      timeCount: validTimes.length,
+      startTime: validTimes[0] || null,
+      endTime: validTimes[validTimes.length - 1] || null
+    };
+  }
+
+  async function updateMergePreview() {
+    const f1 = els.mergeGpx1.files?.[0];
+    const f2 = els.mergeGpx2.files?.[0];
+
+    if (f1) {
+      const info1 = await inspectGPXFile(f1);
+      els.mergeGpx1Preview.textContent = `Points: ${info1.timeCount} | End: ${info1.endTime || 'N/A'}`;
+    } else {
+      els.mergeGpx1Preview.textContent = '';
+    }
+
+    if (f2) {
+      const info2 = await inspectGPXFile(f2);
+      els.mergeGpx2Preview.textContent = `Points: ${info2.timeCount} | Start: ${info2.startTime || 'N/A'}`;
+    } else {
+      els.mergeGpx2Preview.textContent = '';
+    }
+
+    if (f1 && f2) {
+      const info1 = await inspectGPXFile(f1);
+      const info2 = await inspectGPXFile(f2);
+      if (info1?.endTime) {
+        const nextStartIso = new Date(Date.parse(info1.endTime) + 1000)
+          .toISOString()
+          .replace(/\.\d{3}Z$/, 'Z');
+        els.mergeStitchPreview.classList.remove('hidden');
+        els.stitchLine1.textContent = `GPX 1 End Time : ${info1.endTime} (GPX 2 Orig Start: ${info2?.startTime || '-'})`;
+        els.stitchLine2.textContent = `GPX 2 New Start: ${nextStartIso} (+1s from GPX 1 end)`;
+      }
+    } else {
+      els.mergeStitchPreview.classList.add('hidden');
+    }
+  }
+
+  function showResult(filename, summaryObj, xmlContent) {
+    state.lastDownload = { filename, xmlContent };
+    els.resultFilename.textContent = `Output file: ${filename}`;
+    els.resultSummary.textContent = JSON.stringify(summaryObj, null, 2);
+    els.resultBox.classList.remove('hidden');
+    els.resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function postFormData(endpoint, formData) {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
+    return data;
+  }
+
+  function bindEvents() {
+    els.tabLogin.addEventListener('click', () => setAuthMode('login'));
+    els.tabRegister.addEventListener('click', () => setAuthMode('register'));
+
+    els.authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = els.authEmail.value.trim();
+      const password = els.authPassword.value;
+
+      if (!supabaseClient) {
+        showToast('Configure SUPABASE_URL and SUPABASE_ANON_KEY in app.js first.', 'error');
+        return;
+      }
+
+      els.authSubmitBtn.disabled = true;
+      try {
+        if (state.authMode === 'login') {
+          const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          state.session = data.session;
+          showToast('Signed in successfully.', 'success');
+          renderAuthGate();
+        } else {
+          const { data, error } = await supabaseClient.auth.signUp({ email, password });
+          if (error) throw error;
+          if (data.session) {
+            state.session = data.session;
+            showToast('Account created and signed in.', 'success');
+            renderAuthGate();
+          } else {
+            showToast('Registration successful. Check your email to verify.', 'info');
+            setAuthMode('login');
+          }
+        }
+      } catch (err) {
+        showToast(err.message || 'Authentication failed.', 'error');
+      } finally {
+        els.authSubmitBtn.disabled = false;
+      }
+    });
+
+    els.btnLogout.addEventListener('click', async () => {
+      if (supabaseClient) {
+        await supabaseClient.auth.signOut();
+      }
+      state.session = null;
+      renderAuthGate();
+      showToast('Signed out.', 'info');
+    });
+
+    els.btnHome.addEventListener('click', showLanding);
+    els.btnBackHome.addEventListener('click', showLanding);
+
+    document.querySelectorAll('[data-open-tool]').forEach((btn) => {
+      btn.addEventListener('click', () => openTool(btn.getAttribute('data-open-tool')));
+    });
+
+    els.toolSearch.addEventListener('input', () => {
+      const q = els.toolSearch.value.trim().toLowerCase();
+      document.querySelectorAll('.tool-card').forEach((card) => {
+        const match = card.textContent.toLowerCase().includes(q);
+        card.classList.toggle('hidden', !match);
+      });
+    });
+
+    // Adjust events
+    els.adjustFile.addEventListener('change', async () => {
+      const info = await inspectGPXFile(els.adjustFile.files?.[0]);
+      els.adjustFileMeta.textContent = info
+        ? `${info.name} (${info.sizeKb} KB) • ${info.timeCount} time points`
+        : '';
+    });
+
+    els.formAdjust.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = els.adjustFile.files?.[0];
+      if (!file) return showToast('Please select a GPX file first.', 'error');
+
+      try {
+        showToast('Running Time Adjust...', 'info');
+        const fd = new FormData();
+        fd.append('gpx', file);
+        fd.append('adjustment', els.adjustSeconds.value);
+        const data = await postFormData('/api/adjust', fd);
+        showResult(data.filename, data.summary, data.xml);
+        showToast('Time Adjust completed.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // PHD Unified events
+    els.phdGpxFile.addEventListener('change', async () => {
+      const info = await inspectGPXFile(els.phdGpxFile.files?.[0]);
+      els.phdGpxMeta.textContent = info
+        ? `${info.name} (${info.sizeKb} KB) • ${info.timeCount} time points`
+        : '';
+    });
+
+    els.phdLapsFile.addEventListener('change', async () => {
+      const f = els.phdLapsFile.files?.[0];
+      if (!f) return;
+      try {
+        const txt = await f.text();
+        const parsed = JSON.parse(txt);
+        els.phdLapsJson.value = JSON.stringify(parsed, null, 2);
+        showToast(`Loaded ${parsed.length} laps from ${f.name}`, 'success');
+      } catch {
+        showToast('Invalid laps JSON file.', 'error');
+      }
+    });
+
+    els.btnLoadSampleLaps.addEventListener('click', () => {
+      els.phdLapsJson.value = JSON.stringify(SAMPLE_LAPS, null, 2);
+      showToast('Sample laps loaded.', 'info');
+    });
+
+    els.btnClearLapsJson.addEventListener('click', () => {
+      els.phdLapsJson.value = '';
+      els.phdLapsJson.focus();
+      showToast('Laps JSON cleared.', 'info');
+    });
+
+    els.btnAddLapRow.addEventListener('click', () => {
+      const p = els.lapPace.value.trim();
+      const h = Number(els.lapHr.value);
+      const d = Number(els.lapDist.value);
+      if (!/^\d{1,3}:\d{2}$/.test(p) || !h || !d) {
+        return showToast('Enter valid Pace (mm:ss), HR, and Distance (km).', 'error');
+      }
+      try {
+        const current = JSON.parse(els.phdLapsJson.value || '[]');
+        current.push({ p, h, d });
+        els.phdLapsJson.value = JSON.stringify(current, null, 2);
+        els.lapPace.value = '';
+        els.lapHr.value = '';
+        els.lapDist.value = '';
+        showToast('Lap row added to JSON.', 'success');
+      } catch {
+        showToast('Current JSON is invalid.', 'error');
+      }
+    });
+
+    els.formPhd.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const gpxFile = els.phdGpxFile.files?.[0];
+      if (!gpxFile) return showToast('Please select a GPX file first.', 'error');
+
+      try {
+        JSON.parse(els.phdLapsJson.value);
+      } catch {
+        return showToast('Invalid laps JSON format.', 'error');
+      }
+
+      try {
+        showToast('Running PHD GPX...', 'info');
+        const fd = new FormData();
+        fd.append('gpx', gpxFile);
+        fd.append('laps', els.phdLapsJson.value);
+        const data = await postFormData('/api/phd', fd);
+        showResult(data.filename, data.summary, data.xml);
+        showToast('PHD GPX completed.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // Merge / Stitcher events
+    els.mergeGpx1.addEventListener('change', updateMergePreview);
+    els.mergeGpx2.addEventListener('change', updateMergePreview);
+
+    els.formMerge.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f1 = els.mergeGpx1.files?.[0];
+      const f2 = els.mergeGpx2.files?.[0];
+      if (!f1 || !f2) return showToast('Please upload both GPX 1 and GPX 2.', 'error');
+
+      try {
+        showToast('Stitching GPX 1 & GPX 2...', 'info');
+        const fd = new FormData();
+        fd.append('gpx1', f1);
+        fd.append('gpx2', f2);
+        const data = await postFormData('/api/merge', fd);
+        showResult(data.filename, data.summary, data.xml);
+        showToast('GPX stitch completed.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // Download result
+    els.btnDownloadResult.addEventListener('click', () => {
+      if (!state.lastDownload) return;
+      const blob = new Blob([state.lastDownload.xmlContent], { type: 'application/gpx+xml' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = state.lastDownload.filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // PWA Install prompt
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      state.deferredInstallPrompt = e;
+      els.btnInstallPwa.classList.remove('hidden');
+    });
+
+    els.btnInstallPwa.addEventListener('click', async () => {
+      if (!state.deferredInstallPrompt) return;
+      state.deferredInstallPrompt.prompt();
+      await state.deferredInstallPrompt.userChoice;
+      state.deferredInstallPrompt = null;
+      els.btnInstallPwa.classList.add('hidden');
+    });
+  }
+
+  async function init() {
+    els.phdLapsJson.value = JSON.stringify(SAMPLE_LAPS, null, 2);
+    bindEvents();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => { });
+    }
+
+    if (supabaseClient) {
+      const { data } = await supabaseClient.auth.getSession();
+      state.session = data?.session || null;
+      supabaseClient.auth.onAuthStateChange((_event, session) => {
+        state.session = session;
+        renderAuthGate();
+      });
+    }
+
+    renderAuthGate();
+  }
+
+  init();
+})();
