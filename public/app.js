@@ -100,12 +100,41 @@
     state.authMode = mode;
     if (mode === 'login') {
       els.tabLogin.className = 'py-2 text-sm font-medium rounded-lg bg-sky-600 text-white transition cursor-pointer';
-      els.tabRegister.className = 'py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white transition cursor-pointer';
+      els.tabRegister.className = 'py-2 text-sm font-medium rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer';
       els.authSubmitBtn.textContent = 'Sign In';
     } else {
       els.tabRegister.className = 'py-2 text-sm font-medium rounded-lg bg-sky-600 text-white transition cursor-pointer';
-      els.tabLogin.className = 'py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white transition cursor-pointer';
+      els.tabLogin.className = 'py-2 text-sm font-medium rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer';
       els.authSubmitBtn.textContent = 'Create Account';
+    }
+  }
+
+  function applyTheme(theme) {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    const label = document.getElementById('theme-mode-label');
+    if (label) {
+      label.textContent = isDark ? 'Dark' : 'Light';
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', isDark ? '#0b1120' : '#f8fafc');
+    }
+    try {
+      localStorage.setItem('powergpx-theme', isDark ? 'dark' : 'light');
+    } catch { }
+    window.dispatchEvent(new CustomEvent('powergpx:theme-changed', { detail: { isDark } }));
+  }
+
+  function initTheme() {
+    let saved = null;
+    try {
+      saved = localStorage.getItem('powergpx-theme');
+    } catch { }
+    if (saved === 'light' || saved === 'dark') {
+      applyTheme(saved);
+    } else {
+      applyTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
     }
   }
 
@@ -262,12 +291,40 @@
     });
 
     els.btnLogout.addEventListener('click', async () => {
+      document.getElementById('user-menu-dropdown')?.classList.add('hidden');
+      document.getElementById('btn-user-menu')?.setAttribute('aria-expanded', 'false');
       if (supabaseClient) {
         await supabaseClient.auth.signOut();
       }
       state.session = null;
       renderAuthGate();
       showToast('Signed out.', 'info');
+    });
+
+    const userMenuBtn = document.getElementById('btn-user-menu');
+    const userMenuDropdown = document.getElementById('user-menu-dropdown');
+    const userMenuWrapper = document.getElementById('user-menu-wrapper');
+
+    function setUserMenuOpen(isOpen) {
+      if (!userMenuDropdown || !userMenuBtn) return;
+      userMenuDropdown.classList.toggle('hidden', !isOpen);
+      userMenuBtn.setAttribute('aria-expanded', String(isOpen));
+    }
+
+    userMenuBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isCurrentlyHidden = userMenuDropdown?.classList.contains('hidden');
+      setUserMenuOpen(Boolean(isCurrentlyHidden));
+    });
+
+    document.addEventListener('click', (e) => {
+      if (userMenuWrapper && !userMenuWrapper.contains(e.target)) {
+        setUserMenuOpen(false);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') setUserMenuOpen(false);
     });
 
     els.btnHome.addEventListener('click', showLanding);
@@ -436,6 +493,11 @@
       state.deferredInstallPrompt = null;
       els.btnInstallPwa.classList.add('hidden');
     });
+
+    document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
+      const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+      applyTheme(next);
+    });
   }
 
   window.PowerGPX = {
@@ -443,6 +505,7 @@
   };
 
   async function init() {
+    initTheme();
     els.phdLapsJson.value = JSON.stringify(SAMPLE_LAPS, null, 2);
     bindEvents();
 

@@ -263,6 +263,7 @@
   // LINEAR-INTERPOLATED SPLIT CALCULATOR
   // =========================================================================
   function calculateSplits(activity, stepMeters = 1000, useMovingTime = true) {
+    const isDark = document.documentElement.classList.contains('dark');
     const pts = activity.points;
     if (!pts || pts.length < 2) return [];
 
@@ -530,35 +531,35 @@
       let badgeHtml = '';
       if (isFastest) {
         barColor = 'bg-emerald-500';
-        badgeHtml = `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-500/15 text-emerald-400">FASTEST</span>`;
+        badgeHtml = `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">FASTEST</span>`;
       } else if (isSlowest) {
         barColor = 'bg-rose-500';
-        badgeHtml = `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-500/15 text-rose-400">SLOWEST</span>`;
+        badgeHtml = `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-500/15 text-rose-600 dark:text-rose-400">SLOWEST</span>`;
       }
 
       const eleText = activity.hasElevation
-        ? `<span class="text-emerald-400">+${s.eleGain}m</span> <span class="text-slate-500">/</span> <span class="text-rose-400">-${s.eleLoss}m</span>`
-        : `<span class="text-slate-500">--</span>`;
+        ? `<span class="text-emerald-600 dark:text-emerald-400">+${s.eleGain}m</span> <span class="text-slate-400">/</span> <span class="text-rose-600 dark:text-rose-400">-${s.eleLoss}m</span>`
+        : `<span class="text-slate-400">--</span>`;
 
       const hrText = s.avgHr
-        ? `<span class="font-semibold text-rose-400">${s.avgHr}</span> <span class="text-[11px] text-slate-400">bpm</span>`
-        : `<span class="text-slate-500">--</span>`;
+        ? `<span class="font-semibold text-rose-600 dark:text-rose-400">${s.avgHr}</span> <span class="text-[11px] text-slate-400">bpm</span>`
+        : `<span class="text-slate-400">--</span>`;
 
       return `
-        <tr data-split-idx="${idx}" class="an-split-row cursor-pointer transition-colors ${isSelected ? 'bg-sky-500/15' : 'hover:bg-slate-800/50'}">
+        <tr data-split-idx="${idx}" class="an-split-row cursor-pointer transition-colors ${isSelected ? 'bg-sky-500/15' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}">
           <td class="py-3 px-4 whitespace-nowrap">
-            <span class="font-bold text-white">#${s.number}</span>
-            <span class="text-xs font-mono text-slate-400 ml-1">(${(s.distanceM / 1000).toFixed(2)} km)</span>
-            ${s.isPartial ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded bg-slate-800 text-slate-400 border border-slate-700">Partial</span>' : ''}
+            <span class="font-bold text-slate-900 dark:text-white">#${s.number}</span>
+            <span class="text-xs font-mono text-slate-500 dark:text-slate-400 ml-1">(${(s.distanceM / 1000).toFixed(2)} km)</span>
+            ${s.isPartial ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-300 dark:border-slate-700">Partial</span>' : ''}
           </td>
-          <td class="py-3 px-4 font-mono text-xs sm:text-sm text-slate-200 whitespace-nowrap">
+          <td class="py-3 px-4 font-mono text-xs sm:text-sm text-slate-700 dark:text-slate-200 whitespace-nowrap">
             ${activity.hasTimestamps ? formatDuration(s.durationSec) : '--:--'}
           </td>
-          <td class="py-3 px-4 font-mono font-bold text-sky-300 whitespace-nowrap">
+          <td class="py-3 px-4 font-mono font-bold text-sky-600 dark:text-sky-300 whitespace-nowrap">
             ${formatPace(s.paceSecPerKm)} ${badgeHtml}
           </td>
           <td class="py-3 px-4">
-            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
               <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${s.paceSecPerKm > 0 ? barPct : 0}%"></div>
             </div>
           </td>
@@ -568,7 +569,7 @@
           <td class="py-3 px-4 text-right font-mono text-xs sm:text-sm whitespace-nowrap">
             ${hrText}
           </td>
-          <td class="py-3 px-4 text-right font-mono text-xs sm:text-sm text-slate-400 whitespace-nowrap">
+          <td class="py-3 px-4 text-right font-mono text-xs sm:text-sm text-slate-500 dark:text-slate-400 whitespace-nowrap">
             ${activity.hasTimestamps ? formatDuration(s.cumulativeSec) : '--:--'}
           </td>
         </tr>
@@ -600,6 +601,7 @@
   // TELEMETRY CHART (WITH SYNCED ROUTE HOVER)
   // =========================================================================
   function buildChartSamples(activity) {
+    const isDark = document.documentElement.classList.contains('dark');
     const pts = activity.points;
     const maxSamples = Math.min(200, pts.length);
     const step = Math.max(1, Math.floor(pts.length / maxSamples));
@@ -694,6 +696,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
+    const isDark = document.documentElement.classList.contains('dark');
     const samples = buildChartSamples(activity);
     state.chartSamples = samples;
     if (samples.length < 2) return;
@@ -708,10 +711,10 @@
     const maxDist = Math.max(0.01, samples[samples.length - 1].distKm);
     const xForDist = (d) => padLeft + (d / maxDist) * plotW;
 
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+    ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.08)';
     ctx.lineWidth = 1;
     ctx.font = '10px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
 
     const gridRows = 4;
     for (let r = 0; r <= gridRows; r++) {
@@ -847,7 +850,7 @@
       ctx.beginPath();
       ctx.moveTo(hx, padTop);
       ctx.lineTo(hx, padTop + plotH);
-      ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
+      ctx.strokeStyle = isDark ? 'rgba(248, 250, 252, 0.45)' : 'rgba(15, 23, 42, 0.35)';
       ctx.lineWidth = 1.2;
       ctx.setLineDash([4, 4]);
       ctx.stroke();
@@ -895,6 +898,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
+    const isDark = document.documentElement.classList.contains('dark');
     const pts = activity.points;
 
     let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
@@ -929,7 +933,7 @@
       y: offsetY + (maxLat - lat) * scale
     });
 
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.08)' : 'rgba(15, 23, 42, 0.06)';
     ctx.lineWidth = 1;
     for (let gx = 36; gx < width; gx += 48) {
       ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, height); ctx.stroke();
@@ -1009,13 +1013,13 @@
       const isSelected = state.highlightedSplitIdx === splitIdx;
       ctx.beginPath();
       ctx.arc(x, y, isSelected ? 10 : 8.5, 0, Math.PI * 2);
-      ctx.fillStyle = isSelected ? '#38bdf8' : '#0f172a';
+      ctx.fillStyle = isSelected ? '#38bdf8' : (isDark ? '#0f172a' : '#ffffff');
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = isSelected ? '#ffffff' : '#0ea5e9';
       ctx.stroke();
 
-      ctx.fillStyle = isSelected ? '#0f172a' : '#f8fafc';
+      ctx.fillStyle = isSelected ? '#0f172a' : (isDark ? '#f8fafc' : '#0f172a');
       ctx.fillText(String(sp.number), x, y + 0.5);
     });
 
@@ -1382,7 +1386,7 @@
     if (!btnMoving || !btnElapsed) return;
 
     const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white shadow-sm transition cursor-pointer';
-    const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+    const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer';
 
     if (state.useMovingTime) {
       btnMoving.className = activeCls;
@@ -1401,7 +1405,7 @@
       if (state.seriesVisibility[key]) {
         btn.className = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${activeClasses}`;
       } else {
-        btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-slate-500 border border-slate-700 opacity-60 transition cursor-pointer';
+        btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-900 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 opacity-60 transition cursor-pointer';
       }
       const activity = state.activities[state.activeIndex];
       if (activity) drawTelemetryChart(activity);
@@ -1504,9 +1508,9 @@
       renderDashboard();
     });
 
-    setupSeriesToggle('an-tog-pace', 'pace', 'bg-sky-500/15 text-sky-300 border-sky-500/30');
-    setupSeriesToggle('an-tog-hr', 'hr', 'bg-rose-500/15 text-rose-300 border-rose-500/30');
-    setupSeriesToggle('an-tog-ele', 'ele', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30');
+    setupSeriesToggle('an-tog-pace', 'pace', 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30');
+    setupSeriesToggle('an-tog-hr', 'hr', 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30');
+    setupSeriesToggle('an-tog-ele', 'ele', 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30');
 
     document.getElementById('an-copy-md')?.addEventListener('click', copySplitsMarkdown);
     document.getElementById('an-copy-json')?.addEventListener('click', copySplitsJSON);
@@ -1518,6 +1522,15 @@
     window.addEventListener('powergpx:tool-opened', (e) => {
       if (e.detail?.toolName === 'analyzer' && state.activities.length > 0) {
         requestAnimationFrame(() => renderDashboard());
+      }
+    });
+
+    window.addEventListener('powergpx:theme-changed', () => {
+      const activity = state.activities[state.activeIndex];
+      if (activity && !panel.classList.contains('hidden')) {
+        const splits = calculateSplits(activity, state.splitStepMeters, state.useMovingTime);
+        drawRouteCanvas(activity, splits);
+        drawTelemetryChart(activity);
       }
     });
 
