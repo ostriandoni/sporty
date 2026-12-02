@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0284c7" />
-  <title>PowerGPX — PWA</title>
+  <title>PowerGPX by @ostriandoni</title>
   <link rel="manifest" href="/manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -25,45 +25,49 @@
   </script>
 </head>
 
-<body class="bg-ptbg text-slate-100 min-h-screen antialiased selection:bg-sky-500/30">
+<body
+  class="bg-slate-50 text-slate-900 dark:bg-ptbg dark:text-slate-100 min-h-screen antialiased transition-colors duration-200 selection:bg-sky-500/30">
   <!-- Toast Notification -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
 
   <!-- AUTH VIEW (Register & Login) -->
   <section id="auth-view" class="min-h-screen flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-ptcard border border-ptborder rounded-2xl p-6 sm:p-8 shadow-2xl">
+    <div
+      class="w-full max-w-md bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-6 sm:p-8 shadow-xl dark:shadow-2xl">
       <div class="flex items-center gap-3 mb-6">
         <div
-          class="w-11 h-11 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 text-xl font-bold">
+          class="w-11 h-11 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-600 dark:text-sky-400 text-xl font-bold">
           ⚡
         </div>
         <div>
-          <h1 class="text-xl font-bold tracking-tight">Power<span class="text-sky-400">GPX</span></h1>
-          <p class="text-xs text-slate-400">Sign in or register to access GPX utilities</p>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Power<span
+              class="text-sky-600 dark:text-sky-400">GPX</span></h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Sign in or register to access GPX utilities</p>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-1 bg-slate-900 p-1 rounded-xl border border-ptborder mb-6">
+      <div
+        class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-ptborder mb-6">
         <button id="tab-login" type="button"
           class="py-2 text-sm font-medium rounded-lg bg-sky-600 text-white transition cursor-pointer">
           Login
         </button>
         <button id="tab-register" type="button"
-          class="py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white transition cursor-pointer">
+          class="py-2 text-sm font-medium rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer">
           Register
         </button>
       </div>
 
       <form id="auth-form" class="space-y-4">
         <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">Email</label>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Email</label>
           <input id="auth-email" type="email" required placeholder="name@email.com"
-            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm focus:outline-none focus:border-sky-500" />
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
+          <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Password</label>
           <input id="auth-password" type="password" required minlength="6" placeholder="At least 6 characters"
-            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm focus:outline-none focus:border-sky-500" />
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
         </div>
         <button id="auth-submit-btn" type="submit"
           class="w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 font-semibold text-sm text-white transition cursor-pointer">
@@ -71,7 +75,7 @@
         </button>
       </form>
 
-      <p id="auth-helper" class="mt-4 text-xs text-slate-400 text-center">
+      <p id="auth-helper" class="mt-4 text-xs text-slate-500 dark:text-slate-400 text-center">
         Authentication powered by Supabase Auth.
       </p>
     </div>
@@ -80,31 +84,94 @@
   <!-- MAIN PWA SHELL (After Login) -->
   <div id="app-view" class="hidden min-h-screen flex flex-col">
     <!-- Top Bar Ala PowerToys -->
-    <header class="sticky top-0 z-30 bg-ptcard/90 backdrop-blur border-b border-ptborder">
+    <header
+      class="sticky top-0 z-30 bg-white/90 dark:bg-ptcard/90 backdrop-blur border-b border-slate-200 dark:border-ptborder">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <button id="btn-home" type="button" class="flex items-center gap-2.5 text-left group cursor-pointer">
             <span
-              class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 text-lg group-hover:scale-105 transition">
+              class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-600 dark:text-sky-400 text-lg group-hover:scale-105 transition">
               🛠️
             </span>
             <div>
-              <div class="font-bold text-sm sm:text-base leading-tight">Power<span class="text-sky-400">GPX</span></div>
+              <div class="font-bold text-sm sm:text-base leading-tight text-slate-900 dark:text-white">Power<span
+                  class="text-sky-600 dark:text-sky-400">GPX</span></div>
             </div>
           </button>
         </div>
 
-        <div class="flex items-center gap-2 sm:gap-3">
+        <div class="flex items-center gap-2 sm:gap-2.5">
           <button id="btn-install-pwa" type="button"
-            class="hidden px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer">
+            class="hidden px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer">
             + Install App
           </button>
-          <span id="user-email-badge"
-            class="hidden md:inline-block text-xs text-slate-400 bg-slate-900 px-3 py-1.5 rounded-lg border border-ptborder"></span>
-          <button id="btn-logout" type="button"
-            class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-rose-600/80 text-slate-200 border border-slate-700 transition cursor-pointer">
-            Logout
-          </button>
+
+          <!-- User Avatar Dropdown Menu -->
+          <div id="user-menu-wrapper" class="relative">
+            <button id="btn-user-menu" type="button" aria-haspopup="true" aria-expanded="false"
+              title="Account &amp; Settings"
+              class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:ring-2 hover:ring-sky-500/50 border border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 transition cursor-pointer">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+              </svg>
+            </button>
+
+            <div id="user-menu-dropdown"
+              class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder shadow-xl py-2 z-50">
+              <!-- User Info Header -->
+              <div class="px-4 py-2.5 flex items-center gap-3">
+                <div
+                  class="w-9 h-9 shrink-0 rounded-full bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-600 dark:text-sky-400">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-[11px] font-medium text-slate-400 dark:text-slate-500">Signed in as</div>
+                  <div id="user-email-badge" class="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                  </div>
+                </div>
+              </div>
+
+              <div class="my-1.5 border-t border-slate-200 dark:border-ptborder"></div>
+
+              <!-- Theme Toggle Item -->
+              <button id="btn-theme-toggle" type="button"
+                class="w-full px-4 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 flex items-center justify-between gap-2 transition cursor-pointer">
+                <span class="flex items-center gap-2.5">
+                  <svg id="icon-sun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor"
+                    stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                  </svg>
+                  <svg id="icon-moon" class="w-4 h-4 block dark:hidden text-slate-600" fill="none" stroke="currentColor"
+                    stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                  </svg>
+                  <span>Theme</span>
+                </span>
+                <span id="theme-mode-label"
+                  class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                  Dark
+                </span>
+              </button>
+
+              <div class="my-1.5 border-t border-slate-200 dark:border-ptborder"></div>
+
+              <!-- Sign out Item -->
+              <button id="btn-logout" type="button"
+                class="w-full px-4 py-2 text-left text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 flex items-center gap-2.5 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+                <span>Sign out</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </header>
@@ -114,75 +181,83 @@
       <!-- POWERTOYS LANDING PAGE -->
       <section id="landing-view" class="space-y-6">
         <div
-          class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-ptcard border border-ptborder rounded-2xl p-5">
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-5 shadow-sm dark:shadow-none">
           <div>
-            <h2 class="text-xl sm:text-2xl font-bold">PowerGPX</h2>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">PowerGPX</h2>
           </div>
           <div class="relative w-full sm:w-64">
             <input id="tool-search" type="text" placeholder="Search tools..."
-              class="w-full pl-3.5 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm focus:outline-none focus:border-sky-500" />
+              class="w-full pl-3.5 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
           </div>
         </div>
 
         <!-- Clean PowerToys Icon Cards Grid (1 icon per card, no toggle, no description, no link) -->
         <div id="tools-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <button type="button" data-open-tool="adjust"
-            class="tool-card bg-ptcard hover:bg-slate-900/90 border border-ptborder hover:border-sky-500/60 rounded-2xl p-5 flex items-center gap-4 text-left transition group cursor-pointer">
+            class="tool-card bg-white dark:bg-ptcard hover:bg-slate-50 dark:hover:bg-slate-900/90 border border-slate-200 dark:border-ptborder hover:border-sky-500/60 dark:hover:border-sky-500/60 rounded-2xl p-5 flex items-center gap-4 text-left shadow-sm dark:shadow-none transition group cursor-pointer">
             <div
               class="w-12 h-12 shrink-0 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-2xl group-hover:scale-105 transition">
               ⏱️
             </div>
             <div class="min-w-0">
-              <h3 class="font-bold text-base text-white group-hover:text-sky-400 transition truncate">Time Adjust</h3>
+              <h3
+                class="font-bold text-base text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition truncate">
+                Time Adjust</h3>
               <span
-                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                 1 GPX File
               </span>
             </div>
           </button>
 
           <button type="button" data-open-tool="phd"
-            class="tool-card bg-ptcard hover:bg-slate-900/90 border border-ptborder hover:border-sky-500/60 rounded-2xl p-5 flex items-center gap-4 text-left transition group cursor-pointer">
+            class="tool-card bg-white dark:bg-ptcard hover:bg-slate-50 dark:hover:bg-slate-900/90 border border-slate-200 dark:border-ptborder hover:border-sky-500/60 dark:hover:border-sky-500/60 rounded-2xl p-5 flex items-center gap-4 text-left shadow-sm dark:shadow-none transition group cursor-pointer">
             <div
               class="w-12 h-12 shrink-0 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-2xl group-hover:scale-105 transition">
               🏃‍♂️
             </div>
             <div class="min-w-0">
-              <h3 class="font-bold text-base text-white group-hover:text-sky-400 transition truncate">Pace x Heart Rate
+              <h3
+                class="font-bold text-base text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition truncate">
+                Pace x Heart Rate
                 x Distance
               </h3>
               <span
-                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                 Laps File
               </span>
             </div>
           </button>
 
           <button type="button" data-open-tool="merge"
-            class="tool-card bg-ptcard hover:bg-slate-900/90 border border-ptborder hover:border-sky-500/60 rounded-2xl p-5 flex items-center gap-4 text-left transition group cursor-pointer">
+            class="tool-card bg-white dark:bg-ptcard hover:bg-slate-50 dark:hover:bg-slate-900/90 border border-slate-200 dark:border-ptborder hover:border-sky-500/60 dark:hover:border-sky-500/60 rounded-2xl p-5 flex items-center gap-4 text-left shadow-sm dark:shadow-none transition group cursor-pointer">
             <div
               class="w-12 h-12 shrink-0 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-2xl group-hover:scale-105 transition">
               🔗
             </div>
             <div class="min-w-0">
-              <h3 class="font-bold text-base text-white group-hover:text-sky-400 transition truncate">GPX Stitcher</h3>
+              <h3
+                class="font-bold text-base text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition truncate">
+                GPX Stitcher</h3>
               <span
-                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                 2 GPX Files
               </span>
             </div>
           </button>
 
           <button type="button" data-open-tool="analyzer"
-            class="tool-card bg-ptcard hover:bg-slate-900/90 border border-ptborder hover:border-sky-500/60 rounded-2xl p-5 flex items-center gap-4 text-left transition group cursor-pointer">
+            class="tool-card bg-white dark:bg-ptcard hover:bg-slate-50 dark:hover:bg-slate-900/90 border border-slate-200 dark:border-ptborder hover:border-sky-500/60 dark:hover:border-sky-500/60 rounded-2xl p-5 flex items-center gap-4 text-left shadow-sm dark:shadow-none transition group cursor-pointer">
             <div
               class="w-12 h-12 shrink-0 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-2xl group-hover:scale-105 transition">
               📊
             </div>
             <div class="min-w-0">
-              <h3 class="font-bold text-base text-white group-hover:text-sky-400 transition truncate">Run Analyzer</h3>
+              <h3
+                class="font-bold text-base text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition truncate">
+                Run Analyzer</h3>
               <span
-                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                 Splits &amp; Telemetry
               </span>
             </div>
@@ -194,35 +269,40 @@
       <section id="workspace-view" class="hidden space-y-6">
         <div class="flex items-center justify-between">
           <button id="btn-back-home" type="button"
-            class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-300 hover:text-white bg-ptcard border border-ptborder px-3.5 py-2 rounded-xl transition cursor-pointer">
+            class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder px-3.5 py-2 rounded-xl shadow-sm dark:shadow-none transition cursor-pointer">
             ← Back
           </button>
           <span id="workspace-badge"
-            class="text-xs font-semibold px-3 py-1 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30"></span>
+            class="text-xs font-semibold px-3 py-1 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30"></span>
         </div>
 
         <!-- PANEL 1: ADJUST -->
-        <div id="panel-adjust" class="tool-panel hidden bg-ptcard border border-ptborder rounded-2xl p-6 space-y-5">
+        <div id="panel-adjust"
+          class="tool-panel hidden bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-6 space-y-5 shadow-sm dark:shadow-none">
           <div>
-            <h2 class="text-xl font-bold">Time Adjust (sec/km)</h2>
-            <p class="text-xs sm:text-sm text-slate-400">Upload 1 GPX file and set time adjustment in seconds per
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white">Time Adjust (sec/km)</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Upload 1 GPX file and set time adjustment
+              in seconds per
               kilometer.</p>
           </div>
 
           <form id="form-adjust" class="space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-medium text-slate-300 mb-1.5">GPX File (.gpx)</label>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">GPX File
+                  (.gpx)</label>
                 <input id="adjust-file" type="file" accept=".gpx,application/gpx+xml,text/xml" required
-                  class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:font-semibold hover:file:bg-sky-500 bg-slate-900 border border-slate-700 rounded-xl p-1.5" />
-                <p id="adjust-file-meta" class="text-[11px] text-slate-400 mt-1.5"></p>
+                  class="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:font-semibold hover:file:bg-sky-500 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-1.5" />
+                <p id="adjust-file-meta" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5"></p>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-300 mb-1.5">Adjustment (seconds / km)</label>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Adjustment (seconds /
+                  km)</label>
                 <input id="adjust-seconds" type="number" step="any" value="-30" required
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm focus:outline-none focus:border-sky-500" />
-                <p class="text-[11px] text-slate-400 mt-1.5">Example: <code class="text-sky-300">-30</code> (faster) or
-                  <code class="text-sky-300">20</code> (slower).
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Example: <code
+                    class="text-sky-600 dark:text-sky-300">-30</code> (faster) or
+                  <code class="text-sky-600 dark:text-sky-300">20</code> (slower).
                 </p>
               </div>
             </div>
@@ -235,55 +315,60 @@
         </div>
 
         <!-- PANEL 2: PHD UNIFIED (Upload laps.json OR Edit JSON/Rows) -->
-        <div id="panel-phd" class="tool-panel hidden bg-ptcard border border-ptborder rounded-2xl p-6 space-y-5">
+        <div id="panel-phd"
+          class="tool-panel hidden bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-6 space-y-5 shadow-sm dark:shadow-none">
           <div>
-            <h2 class="text-xl font-bold">Pace x Heart Rate x Distance</h2>
-            <p class="text-xs sm:text-sm text-slate-400">
-              Unified <code class="text-sky-300">laps.json</code> file upload and inline JSON / lap row editor.
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white">Pace x Heart Rate x Distance</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Unified <code class="text-sky-600 dark:text-sky-300">laps.json</code> file upload and inline JSON / lap
+              row editor.
             </p>
           </div>
 
           <form id="form-phd" class="space-y-5">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-medium text-slate-300 mb-1.5">1. GPX File (.gpx)</label>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">1. GPX File
+                  (.gpx)</label>
                 <input id="phd-gpx-file" type="file" accept=".gpx,application/gpx+xml,text/xml" required
-                  class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:font-semibold hover:file:bg-sky-500 bg-slate-900 border border-slate-700 rounded-xl p-1.5" />
-                <p id="phd-gpx-meta" class="text-[11px] text-slate-400 mt-1.5"></p>
+                  class="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:font-semibold hover:file:bg-sky-500 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-1.5" />
+                <p id="phd-gpx-meta" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5"></p>
               </div>
 
               <div>
-                <label class="block text-xs font-medium text-slate-300 mb-1.5">2. Optional: Upload <code
-                    class="text-sky-300">laps.json</code></label>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">2. Optional: Upload
+                  <code class="text-sky-600 dark:text-sky-300">laps.json</code></label>
                 <input id="phd-laps-file" type="file" accept=".json,application/json"
-                  class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white file:font-semibold hover:file:bg-slate-600 bg-slate-900 border border-slate-700 rounded-xl p-1.5" />
-                <p class="text-[11px] text-slate-400 mt-1.5">Selecting a file automatically updates the JSON editor
+                  class="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white file:font-semibold hover:file:bg-slate-600 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-1.5" />
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Selecting a file automatically updates
+                  the JSON editor
                   below.</p>
               </div>
             </div>
 
             <!-- Quick Row Builder + Raw JSON Editor -->
-            <div class="bg-slate-900/80 border border-ptborder rounded-xl p-4 space-y-3">
+            <div
+              class="bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-ptborder rounded-xl p-4 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-xs font-semibold text-slate-200">Quick Add Lap Row</span>
+                <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">Quick Add Lap Row</span>
                 <div class="flex items-center gap-2">
                   <button id="btn-load-sample-laps" type="button"
-                    class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 cursor-pointer">
+                    class="text-xs px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-300 border border-slate-200 dark:border-slate-700 cursor-pointer">
                     Load Sample Laps
                   </button>
                   <button id="btn-clear-laps-json" type="button"
-                    class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 cursor-pointer">
+                    class="text-xs px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-300 border border-slate-200 dark:border-slate-700 cursor-pointer">
                     Clear
                   </button>
                 </div>
               </div>
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <input id="lap-pace" type="text" placeholder="Pace (6:12)"
-                  class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs" />
+                  class="px-3 py-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100" />
                 <input id="lap-hr" type="number" placeholder="HR (130)"
-                  class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs" />
+                  class="px-3 py-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100" />
                 <input id="lap-dist" type="number" step="0.01" placeholder="Distance km (1.00)"
-                  class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs" />
+                  class="px-3 py-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100" />
                 <button id="btn-add-lap-row" type="button"
                   class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white cursor-pointer">
                   + Add Lap
@@ -292,10 +377,10 @@
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-slate-300 mb-1.5">Laps JSON (<code
-                  class="text-sky-300">[{"p":"6:12","h":130,"d":1.00}]</code>)</label>
+              <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Laps JSON (<code
+                  class="text-sky-600 dark:text-sky-300">[{"p":"6:12","h":130,"d":1.00}]</code>)</label>
               <textarea id="phd-laps-json" rows="7" required
-                class="w-full p-3.5 rounded-xl bg-slate-950 border border-slate-700 font-mono text-xs text-emerald-300 focus:outline-none focus:border-sky-500"></textarea>
+                class="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 font-mono text-xs text-emerald-700 dark:text-emerald-300 focus:outline-none focus:border-sky-500"></textarea>
             </div>
 
             <button type="submit"
@@ -306,38 +391,42 @@
         </div>
 
         <!-- PANEL 3: MERGE / FIXER (2 GPX Files) -->
-        <div id="panel-merge" class="tool-panel hidden bg-ptcard border border-ptborder rounded-2xl p-6 space-y-5">
+        <div id="panel-merge"
+          class="tool-panel hidden bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-6 space-y-5 shadow-sm dark:shadow-none">
           <div>
-            <h2 class="text-xl font-bold">GPX Stitcher (Merge 2 GPX Files)</h2>
-            <p class="text-xs sm:text-sm text-slate-400">
-              GPX 2 start time continues <code class="text-sky-300">+1s</code> from GPX 1 end time, then subsequent
-              points follow normal deltas (&le;60s) or <code class="text-sky-300">1s</code> fallback.
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white">GPX Stitcher (Merge 2 GPX Files)</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              GPX 2 start time continues <code class="text-sky-600 dark:text-sky-300">+1s</code> from GPX 1 end time,
+              then subsequent
+              points follow normal deltas (&le;60s) or <code class="text-sky-600 dark:text-sky-300">1s</code> fallback.
             </p>
           </div>
 
           <form id="form-merge" class="space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="bg-slate-900/70 border border-ptborder rounded-xl p-4">
-                <label class="block text-xs font-semibold text-sky-300 mb-1.5">GPX File 1 (End Time Reference)</label>
+              <div class="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-ptborder rounded-xl p-4">
+                <label class="block text-xs font-semibold text-sky-600 dark:text-sky-300 mb-1.5">GPX File 1 (End Time
+                  Reference)</label>
                 <input id="merge-gpx-1" type="file" accept=".gpx,application/gpx+xml,text/xml" required
-                  class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:font-semibold hover:file:bg-sky-500 bg-slate-950 border border-slate-700 rounded-xl p-1.5" />
-                <p id="merge-gpx1-preview" class="text-[11px] text-slate-400 mt-2 font-mono"></p>
+                  class="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:font-semibold hover:file:bg-sky-500 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl p-1.5" />
+                <p id="merge-gpx1-preview" class="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-mono"></p>
               </div>
 
-              <div class="bg-slate-900/70 border border-ptborder rounded-xl p-4">
-                <label class="block text-xs font-semibold text-emerald-300 mb-1.5">GPX File 2 (Time To Stitch)</label>
+              <div class="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-ptborder rounded-xl p-4">
+                <label class="block text-xs font-semibold text-emerald-600 dark:text-emerald-300 mb-1.5">GPX File 2
+                  (Time To Stitch)</label>
                 <input id="merge-gpx-2" type="file" accept=".gpx,application/gpx+xml,text/xml" required
-                  class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-emerald-600 file:text-white file:font-semibold hover:file:bg-emerald-500 bg-slate-950 border border-slate-700 rounded-xl p-1.5" />
-                <p id="merge-gpx2-preview" class="text-[11px] text-slate-400 mt-2 font-mono"></p>
+                  class="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-emerald-600 file:text-white file:font-semibold hover:file:bg-emerald-500 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl p-1.5" />
+                <p id="merge-gpx2-preview" class="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-mono"></p>
               </div>
             </div>
 
             <!-- Live Stitch Preview Box -->
             <div id="merge-stitch-preview"
-              class="hidden bg-slate-950 border border-sky-500/30 rounded-xl p-4 text-xs space-y-1 font-mono">
-              <div class="text-sky-400 font-sans font-semibold mb-1">Timing Stitch Preview:</div>
-              <div id="stitch-line-1" class="text-slate-300"></div>
-              <div id="stitch-line-2" class="text-emerald-300"></div>
+              class="hidden bg-slate-100 dark:bg-slate-950 border border-sky-500/30 rounded-xl p-4 text-xs space-y-1 font-mono">
+              <div class="text-sky-600 dark:text-sky-400 font-sans font-semibold mb-1">Timing Stitch Preview:</div>
+              <div id="stitch-line-1" class="text-slate-700 dark:text-slate-300"></div>
+              <div id="stitch-line-2" class="text-emerald-700 dark:text-emerald-300"></div>
             </div>
 
             <button type="submit"
@@ -351,16 +440,16 @@
         <div id="panel-analyzer" class="tool-panel hidden space-y-5">
           <!-- Analyzer Top Bar -->
           <div
-            class="bg-ptcard border border-ptborder rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            class="bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm dark:shadow-none">
             <div>
-              <h2 class="text-xl font-bold">Run Analyzer</h2>
-              <p class="text-xs sm:text-sm text-slate-400">
+              <h2 class="text-xl font-bold text-slate-900 dark:text-white">Run Analyzer</h2>
+              <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                 100% client-side telemetry, kilometer splits, heart rate, elevation, and route map.
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <select id="an-activity-selector" aria-label="Select Activity"
-                class="hidden max-w-[180px] sm:max-w-[230px] text-xs bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-medium text-slate-200 focus:outline-none focus:border-sky-500">
+                class="hidden max-w-[180px] sm:max-w-[230px] text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:border-sky-500">
               </select>
               <label for="an-file-input"
                 class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition">
@@ -374,20 +463,21 @@
           <!-- Empty / Dropzone State -->
           <div id="an-empty-state">
             <div id="an-drop-zone"
-              class="rounded-2xl border-2 border-dashed border-slate-700 bg-ptcard p-8 sm:p-12 text-center transition-all duration-200 hover:border-sky-500">
+              class="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-ptcard p-8 sm:p-12 text-center transition-all duration-200 hover:border-sky-500 shadow-sm dark:shadow-none">
               <div class="max-w-xl mx-auto flex flex-col items-center">
                 <div
-                  class="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center mb-4">
+                  class="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-500/30 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-4">
                   <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round"
                       d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                   </svg>
                 </div>
-                <h3 class="text-lg sm:text-xl font-bold tracking-tight mb-2">
-                  Drop your <span class="text-sky-400 font-mono">.gpx</span> running file here
+                <h3 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">
+                  Drop your <span class="text-sky-600 dark:text-sky-400 font-mono">.gpx</span> running file here
                 </h3>
-                <p class="text-xs sm:text-sm text-slate-400 mb-6 leading-relaxed">
-                  Supports GPX exports from <strong class="text-slate-200">Strava, Garmin, Coros, Zepp/Amazfit, Huawei
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
+                  Supports GPX exports from <strong class="text-slate-700 dark:text-slate-200">Strava, Garmin, Coros,
+                    Zepp/Amazfit, Huawei
                     Health, &amp; Apple Watch</strong>. All data is processed locally in your browser.
                 </p>
                 <div class="flex flex-wrap items-center justify-center gap-3">
@@ -396,22 +486,22 @@
                     Select GPX File
                   </label>
                   <button id="an-btn-sample" type="button"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
                     Try Sample Run (6.42 km)
                   </button>
                 </div>
                 <div
-                  class="mt-7 pt-5 border-t border-ptborder w-full grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-400">
+                  class="mt-7 pt-5 border-t border-slate-200 dark:border-ptborder w-full grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-500 dark:text-slate-400">
                   <div class="flex flex-col items-center gap-0.5">
-                    <span class="font-semibold text-slate-200">Accurate KM Splits</span>
+                    <span class="font-semibold text-slate-800 dark:text-slate-200">Accurate KM Splits</span>
                     <span>Distance &amp; pace interpolation</span>
                   </div>
                   <div class="flex flex-col items-center gap-0.5">
-                    <span class="font-semibold text-slate-200">Heart Rate &amp; Elevation</span>
+                    <span class="font-semibold text-slate-800 dark:text-slate-200">Heart Rate &amp; Elevation</span>
                     <span>Supports ns3:hr &amp; gpxtpx tags</span>
                   </div>
                   <div class="flex flex-col items-center gap-0.5">
-                    <span class="font-semibold text-slate-200">Quick Copy Exports</span>
+                    <span class="font-semibold text-slate-800 dark:text-slate-200">Quick Copy Exports</span>
                     <span>Markdown, JSON, &amp; CSV</span>
                   </div>
                 </div>
@@ -423,40 +513,44 @@
           <div id="an-dashboard" class="hidden space-y-5">
             <!-- Activity Header Banner -->
             <div
-              class="bg-ptcard border border-ptborder rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              class="bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm dark:shadow-none">
               <div>
                 <div class="flex flex-wrap items-center gap-2 mb-1">
                   <span
-                    class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                    class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">
                     Run Telemetry
                   </span>
-                  <span id="an-meta-date" class="text-xs text-slate-400 font-medium"></span>
-                  <span id="an-meta-points" class="text-xs text-slate-500 font-mono"></span>
+                  <span id="an-meta-date" class="text-xs text-slate-500 dark:text-slate-400 font-medium"></span>
+                  <span id="an-meta-points" class="text-xs text-slate-400 dark:text-slate-500 font-mono"></span>
                 </div>
-                <h3 id="an-activity-title" class="text-lg sm:text-xl font-bold tracking-tight text-white"></h3>
+                <h3 id="an-activity-title"
+                  class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white"></h3>
               </div>
 
               <div class="flex flex-wrap items-center gap-2.5">
-                <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-700" role="group"
-                  aria-label="Time Mode Toggle">
+                <div
+                  class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-700"
+                  role="group" aria-label="Time Mode Toggle">
                   <button id="an-btn-time-moving" type="button"
                     class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white shadow-sm transition cursor-pointer">
                     Moving Time
                   </button>
                   <button id="an-btn-time-elapsed" type="button"
-                    class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+                    class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer">
                     Elapsed Time
                   </button>
                 </div>
 
-                <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-700">
-                  <label for="an-split-select" class="text-xs font-medium text-slate-400">Split:</label>
+                <div
+                  class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <label for="an-split-select"
+                    class="text-xs font-medium text-slate-500 dark:text-slate-400">Split:</label>
                   <select id="an-split-select"
-                    class="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer">
-                    <option value="1000" selected class="bg-slate-900">1.00 km</option>
-                    <option value="500" class="bg-slate-900">500 m</option>
-                    <option value="1609.344" class="bg-slate-900">1 Mile (1.61 km)</option>
-                    <option value="5000" class="bg-slate-900">5.00 km</option>
+                    class="bg-transparent text-xs font-bold text-slate-900 dark:text-white focus:outline-none cursor-pointer">
+                    <option value="1000" selected class="bg-white dark:bg-slate-900">1.00 km</option>
+                    <option value="500" class="bg-white dark:bg-slate-900">500 m</option>
+                    <option value="1609.344" class="bg-white dark:bg-slate-900">1 Mile (1.61 km)</option>
+                    <option value="5000" class="bg-white dark:bg-slate-900">5.00 km</option>
                   </select>
                 </div>
               </div>
@@ -464,88 +558,116 @@
 
             <!-- 6 KPI Cards -->
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
-                <div class="flex items-center justify-between text-[11px] font-medium text-slate-400 mb-1">
+              <div
+                class="bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-4 shadow-sm dark:shadow-none">
+                <div
+                  class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   <span>Distance</span>
-                  <span class="text-sky-400">●</span>
+                  <span class="text-sky-500 dark:text-sky-400">●</span>
                 </div>
-                <div id="an-kpi-distance" class="text-2xl font-bold tabular-nums tracking-tight">0.00 <span
+                <div id="an-kpi-distance"
+                  class="text-2xl font-bold text-slate-900 dark:text-white tabular-nums tracking-tight">0.00 <span
                     class="text-sm font-semibold text-slate-400">km</span></div>
-                <div id="an-kpi-distance-sub" class="text-[11px] text-slate-400 mt-1 tabular-nums">3D Distance: 0.00 km
+                <div id="an-kpi-distance-sub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                  3D Distance: 0.00 km
                 </div>
               </div>
 
-              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
-                <div class="flex items-center justify-between text-[11px] font-medium text-slate-400 mb-1">
+              <div
+                class="bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-4 shadow-sm dark:shadow-none">
+                <div
+                  class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   <span id="an-kpi-time-label">Moving Time</span>
-                  <span class="text-indigo-400">●</span>
+                  <span class="text-indigo-500 dark:text-indigo-400">●</span>
                 </div>
-                <div id="an-kpi-time" class="text-2xl font-bold tabular-nums tracking-tight">00:00</div>
-                <div id="an-kpi-time-sub" class="text-[11px] text-slate-400 mt-1 tabular-nums">Elapsed: 00:00</div>
+                <div id="an-kpi-time"
+                  class="text-2xl font-bold text-slate-900 dark:text-white tabular-nums tracking-tight">00:00</div>
+                <div id="an-kpi-time-sub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                  Elapsed: 00:00</div>
               </div>
 
-              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
-                <div class="flex items-center justify-between text-[11px] font-medium text-slate-400 mb-1">
+              <div
+                class="bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-4 shadow-sm dark:shadow-none">
+                <div
+                  class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   <span>Average Pace</span>
-                  <span class="text-sky-400">●</span>
+                  <span class="text-sky-500 dark:text-sky-400">●</span>
                 </div>
-                <div id="an-kpi-pace" class="text-2xl font-bold tabular-nums tracking-tight text-sky-400">0:00 <span
+                <div id="an-kpi-pace"
+                  class="text-2xl font-bold tabular-nums tracking-tight text-sky-600 dark:text-sky-400">0:00 <span
                     class="text-sm font-semibold text-slate-400">/km</span></div>
-                <div id="an-kpi-speed" class="text-[11px] text-slate-400 mt-1 tabular-nums">0.0 km/h</div>
+                <div id="an-kpi-speed" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">0.0 km/h
+                </div>
               </div>
 
-              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
-                <div class="flex items-center justify-between text-[11px] font-medium text-slate-400 mb-1">
+              <div
+                class="bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-4 shadow-sm dark:shadow-none">
+                <div
+                  class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   <span>Average HR</span>
-                  <span class="text-rose-400">♥</span>
+                  <span class="text-rose-500 dark:text-rose-400">♥</span>
                 </div>
-                <div id="an-kpi-hr" class="text-2xl font-bold tabular-nums tracking-tight text-rose-400">-- <span
+                <div id="an-kpi-hr"
+                  class="text-2xl font-bold tabular-nums tracking-tight text-rose-600 dark:text-rose-400">-- <span
                     class="text-sm font-semibold text-slate-400">bpm</span></div>
-                <div id="an-kpi-hr-max" class="text-[11px] text-slate-400 mt-1 tabular-nums">Max HR: -- bpm</div>
+                <div id="an-kpi-hr-max" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">Max HR:
+                  -- bpm</div>
               </div>
 
-              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
-                <div class="flex items-center justify-between text-[11px] font-medium text-slate-400 mb-1">
+              <div
+                class="bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-4 shadow-sm dark:shadow-none">
+                <div
+                  class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   <span>Elevation Gain</span>
-                  <span class="text-emerald-400">▲</span>
+                  <span class="text-emerald-500 dark:text-emerald-400">▲</span>
                 </div>
-                <div id="an-kpi-ele-gain" class="text-2xl font-bold tabular-nums tracking-tight text-emerald-400">+0
-                  <span class="text-sm font-semibold text-slate-400">m</span></div>
-                <div id="an-kpi-ele-loss" class="text-[11px] text-slate-400 mt-1 tabular-nums">Loss: -0 m</div>
+                <div id="an-kpi-ele-gain"
+                  class="text-2xl font-bold tabular-nums tracking-tight text-emerald-600 dark:text-emerald-400">+0
+                  <span class="text-sm font-semibold text-slate-400">m</span>
+                </div>
+                <div id="an-kpi-ele-loss" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">Loss:
+                  -0 m</div>
               </div>
 
-              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
-                <div class="flex items-center justify-between text-[11px] font-medium text-slate-400 mb-1">
+              <div
+                class="bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-4 shadow-sm dark:shadow-none">
+                <div
+                  class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   <span>Best 1km Split</span>
-                  <span class="text-amber-400">★</span>
+                  <span class="text-amber-500 dark:text-amber-400">★</span>
                 </div>
-                <div id="an-kpi-best-split" class="text-2xl font-bold tabular-nums tracking-tight text-amber-400">--:--
-                  <span class="text-sm font-semibold text-slate-400">/km</span></div>
-                <div id="an-kpi-best-split-num" class="text-[11px] text-slate-400 mt-1 tabular-nums">KM #1</div>
+                <div id="an-kpi-best-split"
+                  class="text-2xl font-bold tabular-nums tracking-tight text-amber-500 dark:text-amber-400">--:--
+                  <span class="text-sm font-semibold text-slate-400">/km</span>
+                </div>
+                <div id="an-kpi-best-split-num"
+                  class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">KM #1</div>
               </div>
             </div>
 
             <!-- Splits Breakdown Table -->
-            <div class="bg-ptcard border border-ptborder rounded-2xl overflow-hidden">
+            <div
+              class="bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl overflow-hidden shadow-sm dark:shadow-none">
               <div
-                class="p-4 sm:p-5 border-b border-ptborder flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                class="p-4 sm:p-5 border-b border-slate-200 dark:border-ptborder flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 class="text-base font-bold flex items-center gap-2">
+                  <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <span>Splits Breakdown</span>
                     <span id="an-splits-count-badge"
-                      class="px-2 py-0.5 text-xs font-mono rounded-md bg-slate-800 text-slate-300 border border-slate-700">0
+                      class="px-2 py-0.5 text-xs font-mono rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">0
                       splits</span>
                   </h3>
-                  <p class="text-xs text-slate-400">Click any split row to highlight that segment on the GPS route map
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Click any split row to highlight that segment on
+                    the GPS route map
                     below.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <button id="an-copy-md" type="button"
-                    class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
                     Copy Markdown
                   </button>
                   <button id="an-copy-csv" type="button"
-                    class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
                     Copy CSV
                   </button>
                   <button id="an-copy-json" type="button"
@@ -557,7 +679,8 @@
               <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
                   <thead>
-                    <tr class="border-b border-ptborder bg-slate-900/70 text-[11px] uppercase text-slate-400">
+                    <tr
+                      class="border-b border-slate-200 dark:border-ptborder bg-slate-50 dark:bg-slate-900/70 text-[11px] uppercase text-slate-500 dark:text-slate-400">
                       <th class="py-3 px-4">Split (# / Distance)</th>
                       <th class="py-3 px-4">Split Time</th>
                       <th class="py-3 px-4">Pace (min/km)</th>
@@ -567,7 +690,7 @@
                       <th class="py-3 px-4 text-right">Cumulative Time</th>
                     </tr>
                   </thead>
-                  <tbody id="an-splits-body" class="divide-y divide-slate-800/80"></tbody>
+                  <tbody id="an-splits-body" class="divide-y divide-slate-200 dark:divide-slate-800/80"></tbody>
                 </table>
               </div>
             </div>
@@ -575,29 +698,31 @@
             <!-- Route Map & Telemetry Profile Grid -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <!-- GPS Route Map & KM Milestones -->
-              <div class="lg:col-span-5 bg-ptcard border border-ptborder rounded-2xl flex flex-col overflow-hidden">
-                <div class="p-4 border-b border-ptborder flex items-center justify-between gap-2">
+              <div
+                class="lg:col-span-5 bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl flex flex-col overflow-hidden shadow-sm dark:shadow-none">
+                <div class="p-4 border-b border-slate-200 dark:border-ptborder flex items-center justify-between gap-2">
                   <div>
-                    <h3 class="text-sm font-bold">GPS Route Map &amp; KM Milestones</h3>
-                    <p class="text-[11px] text-slate-400">Click KM badges or hover along the route</p>
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">GPS Route Map &amp; KM Milestones</h3>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Click KM badges or hover along the route
+                    </p>
                   </div>
                   <div class="flex items-center gap-1.5">
                     <button id="an-map-color" type="button"
-                      class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">
+                      class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 cursor-pointer">
                       Color: Pace
                     </button>
                     <button id="an-map-clear" type="button"
-                      class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 cursor-pointer">
+                      class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 cursor-pointer">
                       Clear
                     </button>
                   </div>
                 </div>
-                <div class="relative h-[340px] bg-slate-950 p-2">
+                <div class="relative h-[340px] bg-slate-50 dark:bg-slate-950 p-2">
                   <canvas id="an-route-canvas" class="w-full h-full block cursor-crosshair"></canvas>
                   <div
                     class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
                     <div
-                      class="bg-slate-900/90 backdrop-blur px-2.5 py-1 rounded-lg border border-slate-700 text-[11px] flex items-center gap-2.5 text-slate-300">
+                      class="bg-white/90 dark:bg-slate-900/90 backdrop-blur px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] flex items-center gap-2.5 text-slate-700 dark:text-slate-300 shadow-sm">
                       <span class="flex items-center gap-1"><span
                           class="w-2 h-2 rounded-full bg-emerald-500"></span>Start</span>
                       <span class="flex items-center gap-1"><span
@@ -606,7 +731,7 @@
                           class="w-2 h-2 rounded-full bg-sky-500"></span>Milestone</span>
                     </div>
                     <div id="an-map-hover"
-                      class="hidden bg-slate-900/95 text-white px-2.5 py-1 rounded-lg text-[11px] font-mono border border-slate-700">
+                      class="hidden bg-slate-900/95 text-white px-2.5 py-1 rounded-lg text-[11px] font-mono border border-slate-700 shadow-lg">
                     </div>
                   </div>
                 </div>
@@ -614,34 +739,36 @@
 
               <!-- Telemetry Profile -->
               <div
-                class="lg:col-span-7 bg-ptcard border border-ptborder rounded-2xl p-4 flex flex-col justify-between space-y-3">
+                class="lg:col-span-7 bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-4 flex flex-col justify-between space-y-3 shadow-sm dark:shadow-none">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 class="text-sm font-bold">Telemetry Profile</h3>
-                    <p class="text-[11px] text-slate-400">Hover across the chart to sync position on the route map</p>
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">Telemetry Profile</h3>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Hover across the chart to sync position on
+                      the route map</p>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5">
                     <button id="an-tog-pace" type="button"
-                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 transition cursor-pointer">
-                      <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 transition cursor-pointer">
+                      <span class="w-2 h-2 rounded-full bg-sky-500 dark:bg-sky-400"></span>
                       <span>Pace</span>
                     </button>
                     <button id="an-tog-hr" type="button"
-                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 transition cursor-pointer">
-                      <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 transition cursor-pointer">
+                      <span class="w-2 h-2 rounded-full bg-rose-500 dark:bg-rose-400"></span>
                       <span>HR</span>
                     </button>
                     <button id="an-tog-ele" type="button"
-                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition cursor-pointer">
-                      <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 transition cursor-pointer">
+                      <span class="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400"></span>
                       <span>Elevation</span>
                     </button>
                   </div>
                 </div>
-                <div class="relative h-[310px] bg-slate-950 rounded-xl border border-ptborder p-2">
+                <div
+                  class="relative h-[310px] bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-ptborder p-2">
                   <canvas id="an-chart-canvas" class="w-full h-full block cursor-crosshair"></canvas>
                   <div id="an-chart-tooltip"
-                    class="hidden pointer-events-none absolute top-3 left-3 bg-slate-900/95 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-mono border border-slate-700 space-y-0.5">
+                    class="hidden pointer-events-none absolute top-3 left-3 bg-slate-900/95 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-mono border border-slate-700 space-y-0.5 shadow-lg">
                   </div>
                 </div>
               </div>
@@ -650,11 +777,12 @@
         </div>
 
         <!-- RESULT BOX -->
-        <div id="result-box" class="hidden bg-ptcard border border-emerald-500/40 rounded-2xl p-5 space-y-4">
+        <div id="result-box"
+          class="hidden bg-white dark:bg-ptcard border border-emerald-500/40 rounded-2xl p-5 space-y-4 shadow-sm dark:shadow-none">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 class="font-bold text-base text-emerald-300">✓ Completed</h3>
-              <p id="result-filename" class="text-xs text-slate-400 font-mono"></p>
+              <h3 class="font-bold text-base text-emerald-600 dark:text-emerald-300">✓ Completed</h3>
+              <p id="result-filename" class="text-xs text-slate-500 dark:text-slate-400 font-mono"></p>
             </div>
             <button id="btn-download-result" type="button"
               class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition cursor-pointer">
@@ -662,7 +790,7 @@
             </button>
           </div>
           <pre id="result-summary"
-            class="p-3.5 rounded-xl bg-slate-950 border border-ptborder text-xs text-slate-200 overflow-x-auto"></pre>
+            class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-ptborder text-xs text-slate-800 dark:text-slate-200 overflow-x-auto"></pre>
         </div>
       </section>
     </main>
