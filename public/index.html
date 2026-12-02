@@ -125,7 +125,7 @@
         </div>
 
         <!-- Clean PowerToys Icon Cards Grid (1 icon per card, no toggle, no description, no link) -->
-        <div id="tools-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div id="tools-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <button type="button" data-open-tool="adjust"
             class="tool-card bg-ptcard hover:bg-slate-900/90 border border-ptborder hover:border-sky-500/60 rounded-2xl p-5 flex items-center gap-4 text-left transition group cursor-pointer">
             <div
@@ -148,7 +148,8 @@
               🏃‍♂️
             </div>
             <div class="min-w-0">
-              <h3 class="font-bold text-base text-white group-hover:text-sky-400 transition truncate">Pace x Heart Rate x Distance
+              <h3 class="font-bold text-base text-white group-hover:text-sky-400 transition truncate">Pace x Heart Rate
+                x Distance
               </h3>
               <span
                 class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
@@ -180,7 +181,8 @@
             </div>
             <div class="min-w-0">
               <h3 class="font-bold text-base text-white group-hover:text-sky-400 transition truncate">Run Analyzer</h3>
-              <span class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+              <span
+                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
                 Splits &amp; Telemetry
               </span>
             </div>
@@ -220,7 +222,8 @@
                 <input id="adjust-seconds" type="number" step="any" value="-30" required
                   class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm focus:outline-none focus:border-sky-500" />
                 <p class="text-[11px] text-slate-400 mt-1.5">Example: <code class="text-sky-300">-30</code> (faster) or
-                  <code class="text-sky-300">20</code> (slower).</p>
+                  <code class="text-sky-300">20</code> (slower).
+                </p>
               </div>
             </div>
 
@@ -346,100 +349,208 @@
 
         <!-- PANEL 4: RUN ANALYZER -->
         <div id="panel-analyzer" class="tool-panel hidden space-y-5">
-          <div class="bg-ptcard border border-ptborder rounded-2xl p-5 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 class="text-xl font-bold">GPX Run Analyzer</h2>
-                <p class="text-xs sm:text-sm text-slate-400">
-                  Client-side telemetry, split breakdown, route map, and laps JSON export.
-                </p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button id="btn-analyzer-sample" type="button"
-                  class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition cursor-pointer">
-                  Load Sample Run
-                </button>
-                <label for="analyzer-gpx-file"
-                  class="cursor-pointer px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition">
-                  Upload GPX
-                </label>
-                <input id="analyzer-gpx-file" type="file" accept=".gpx,application/gpx+xml,text/xml" class="hidden" />
-              </div>
+          <!-- Analyzer Top Bar -->
+          <div
+            class="bg-ptcard border border-ptborder rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold">Run Analyzer</h2>
+              <p class="text-xs sm:text-sm text-slate-400">
+                100% client-side telemetry, kilometer splits, heart rate, elevation, and route map.
+              </p>
             </div>
-        
-            <!-- Time Mode & Split Step Controls -->
-            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-ptborder">
-              <div id="analyzer-title-meta" class="text-xs text-slate-400 font-mono">No GPX loaded yet</div>
-              <div class="flex flex-wrap items-center gap-2">
-                <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-700">
-                  <button id="analyzer-time-moving" type="button"
-                    class="px-3 py-1 rounded-lg text-xs font-semibold bg-sky-600 text-white transition cursor-pointer">
-                    Moving Time
-                  </button>
-                  <button id="analyzer-time-elapsed" type="button"
-                    class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
-                    Elapsed Time
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="an-activity-selector" aria-label="Select Activity"
+                class="hidden max-w-[180px] sm:max-w-[230px] text-xs bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-medium text-slate-200 focus:outline-none focus:border-sky-500">
+              </select>
+              <label for="an-file-input"
+                class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition">
+                <span id="an-upload-btn-label">Upload GPX</span>
+              </label>
+              <input id="an-file-input" type="file" accept=".gpx,application/gpx+xml,text/xml" multiple
+                class="hidden" />
+            </div>
+          </div>
+
+          <!-- Empty / Dropzone State -->
+          <div id="an-empty-state">
+            <div id="an-drop-zone"
+              class="rounded-2xl border-2 border-dashed border-slate-700 bg-ptcard p-8 sm:p-12 text-center transition-all duration-200 hover:border-sky-500">
+              <div class="max-w-xl mx-auto flex flex-col items-center">
+                <div
+                  class="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center mb-4">
+                  <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                  </svg>
+                </div>
+                <h3 class="text-lg sm:text-xl font-bold tracking-tight mb-2">
+                  Drop your <span class="text-sky-400 font-mono">.gpx</span> running file here
+                </h3>
+                <p class="text-xs sm:text-sm text-slate-400 mb-6 leading-relaxed">
+                  Supports GPX exports from <strong class="text-slate-200">Strava, Garmin, Coros, Zepp/Amazfit, Huawei
+                    Health, &amp; Apple Watch</strong>. All data is processed locally in your browser.
+                </p>
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                  <label for="an-file-input"
+                    class="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-sky-600 hover:bg-sky-500 text-white transition">
+                    Select GPX File
+                  </label>
+                  <button id="an-btn-sample" type="button"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+                    Try Sample Run (6.42 km)
                   </button>
                 </div>
-                <select id="analyzer-split-step"
-                  class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-200 focus:outline-none focus:border-sky-500">
-                  <option value="1000" selected>1.00 km</option>
-                  <option value="500">500 m</option>
-                  <option value="1609.344">1 Mile (1.61 km)</option>
-                  <option value="5000">5.00 km</option>
-                </select>
+                <div
+                  class="mt-7 pt-5 border-t border-ptborder w-full grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-400">
+                  <div class="flex flex-col items-center gap-0.5">
+                    <span class="font-semibold text-slate-200">Accurate KM Splits</span>
+                    <span>Distance &amp; pace interpolation</span>
+                  </div>
+                  <div class="flex flex-col items-center gap-0.5">
+                    <span class="font-semibold text-slate-200">Heart Rate &amp; Elevation</span>
+                    <span>Supports ns3:hr &amp; gpxtpx tags</span>
+                  </div>
+                  <div class="flex flex-col items-center gap-0.5">
+                    <span class="font-semibold text-slate-200">Quick Copy Exports</span>
+                    <span>Markdown, JSON, &amp; CSV</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        
-          <div id="analyzer-content" class="hidden space-y-5">
-            <!-- KPI Row -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
-                <div class="text-[11px] text-slate-400">Distance</div>
-                <div id="an-kpi-dist" class="text-xl font-bold mt-1 tabular-nums">0.00 km</div>
+
+          <!-- Analyzer Dashboard -->
+          <div id="an-dashboard" class="hidden space-y-5">
+            <!-- Activity Header Banner -->
+            <div
+              class="bg-ptcard border border-ptborder rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  <span
+                    class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                    Run Telemetry
+                  </span>
+                  <span id="an-meta-date" class="text-xs text-slate-400 font-medium"></span>
+                  <span id="an-meta-points" class="text-xs text-slate-500 font-mono"></span>
+                </div>
+                <h3 id="an-activity-title" class="text-lg sm:text-xl font-bold tracking-tight text-white"></h3>
               </div>
-              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
-                <div id="an-kpi-time-label" class="text-[11px] text-slate-400">Moving Time</div>
-                <div id="an-kpi-time" class="text-xl font-bold mt-1 tabular-nums">00:00</div>
-              </div>
-              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
-                <div class="text-[11px] text-slate-400">Avg Pace</div>
-                <div id="an-kpi-pace" class="text-xl font-bold text-sky-400 mt-1 tabular-nums">--:-- /km</div>
-              </div>
-              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
-                <div class="text-[11px] text-slate-400">Avg HR</div>
-                <div id="an-kpi-hr" class="text-xl font-bold text-rose-400 mt-1 tabular-nums">-- bpm</div>
-              </div>
-              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
-                <div class="text-[11px] text-slate-400">Elev Gain</div>
-                <div id="an-kpi-ele" class="text-xl font-bold text-emerald-400 mt-1 tabular-nums">+0 m</div>
-              </div>
-              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
-                <div class="text-[11px] text-slate-400">Best Split</div>
-                <div id="an-kpi-best" class="text-xl font-bold text-amber-400 mt-1 tabular-nums">--:-- /km</div>
+
+              <div class="flex flex-wrap items-center gap-2.5">
+                <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-700" role="group"
+                  aria-label="Time Mode Toggle">
+                  <button id="an-btn-time-moving" type="button"
+                    class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white shadow-sm transition cursor-pointer">
+                    Moving Time
+                  </button>
+                  <button id="an-btn-time-elapsed" type="button"
+                    class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+                    Elapsed Time
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-700">
+                  <label for="an-split-select" class="text-xs font-medium text-slate-400">Split:</label>
+                  <select id="an-split-select"
+                    class="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer">
+                    <option value="1000" selected class="bg-slate-900">1.00 km</option>
+                    <option value="500" class="bg-slate-900">500 m</option>
+                    <option value="1609.344" class="bg-slate-900">1 Mile (1.61 km)</option>
+                    <option value="5000" class="bg-slate-900">5.00 km</option>
+                  </select>
+                </div>
               </div>
             </div>
-        
-            <!-- Splits Table + Exports (Copy Markdown, Export CSV, Export JSON) -->
+
+            <!-- 6 KPI Cards -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
+                <div class="flex items-center justify-between text-[11px] font-medium text-slate-400 mb-1">
+                  <span>Distance</span>
+                  <span class="text-sky-400">●</span>
+                </div>
+                <div id="an-kpi-distance" class="text-2xl font-bold tabular-nums tracking-tight">0.00 <span
+                    class="text-sm font-semibold text-slate-400">km</span></div>
+                <div id="an-kpi-distance-sub" class="text-[11px] text-slate-400 mt-1 tabular-nums">3D Distance: 0.00 km
+                </div>
+              </div>
+
+              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
+                <div class="flex items-center justify-between text-[11px] font-medium text-slate-400 mb-1">
+                  <span id="an-kpi-time-label">Moving Time</span>
+                  <span class="text-indigo-400">●</span>
+                </div>
+                <div id="an-kpi-time" class="text-2xl font-bold tabular-nums tracking-tight">00:00</div>
+                <div id="an-kpi-time-sub" class="text-[11px] text-slate-400 mt-1 tabular-nums">Elapsed: 00:00</div>
+              </div>
+
+              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
+                <div class="flex items-center justify-between text-[11px] font-medium text-slate-400 mb-1">
+                  <span>Average Pace</span>
+                  <span class="text-sky-400">●</span>
+                </div>
+                <div id="an-kpi-pace" class="text-2xl font-bold tabular-nums tracking-tight text-sky-400">0:00 <span
+                    class="text-sm font-semibold text-slate-400">/km</span></div>
+                <div id="an-kpi-speed" class="text-[11px] text-slate-400 mt-1 tabular-nums">0.0 km/h</div>
+              </div>
+
+              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
+                <div class="flex items-center justify-between text-[11px] font-medium text-slate-400 mb-1">
+                  <span>Average HR</span>
+                  <span class="text-rose-400">♥</span>
+                </div>
+                <div id="an-kpi-hr" class="text-2xl font-bold tabular-nums tracking-tight text-rose-400">-- <span
+                    class="text-sm font-semibold text-slate-400">bpm</span></div>
+                <div id="an-kpi-hr-max" class="text-[11px] text-slate-400 mt-1 tabular-nums">Max HR: -- bpm</div>
+              </div>
+
+              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
+                <div class="flex items-center justify-between text-[11px] font-medium text-slate-400 mb-1">
+                  <span>Elevation Gain</span>
+                  <span class="text-emerald-400">▲</span>
+                </div>
+                <div id="an-kpi-ele-gain" class="text-2xl font-bold tabular-nums tracking-tight text-emerald-400">+0
+                  <span class="text-sm font-semibold text-slate-400">m</span></div>
+                <div id="an-kpi-ele-loss" class="text-[11px] text-slate-400 mt-1 tabular-nums">Loss: -0 m</div>
+              </div>
+
+              <div class="bg-ptcard border border-ptborder rounded-2xl p-4">
+                <div class="flex items-center justify-between text-[11px] font-medium text-slate-400 mb-1">
+                  <span>Best 1km Split</span>
+                  <span class="text-amber-400">★</span>
+                </div>
+                <div id="an-kpi-best-split" class="text-2xl font-bold tabular-nums tracking-tight text-amber-400">--:--
+                  <span class="text-sm font-semibold text-slate-400">/km</span></div>
+                <div id="an-kpi-best-split-num" class="text-[11px] text-slate-400 mt-1 tabular-nums">KM #1</div>
+              </div>
+            </div>
+
+            <!-- Splits Breakdown Table -->
             <div class="bg-ptcard border border-ptborder rounded-2xl overflow-hidden">
-              <div class="p-4 sm:p-5 border-b border-ptborder flex flex-wrap items-center justify-between gap-3">
+              <div
+                class="p-4 sm:p-5 border-b border-ptborder flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 class="text-base font-bold">Splits Breakdown</h3>
-                  <p class="text-xs text-slate-400">Click a row to highlight that segment on the route map.</p>
+                  <h3 class="text-base font-bold flex items-center gap-2">
+                    <span>Splits Breakdown</span>
+                    <span id="an-splits-count-badge"
+                      class="px-2 py-0.5 text-xs font-mono rounded-md bg-slate-800 text-slate-300 border border-slate-700">0
+                      splits</span>
+                  </h3>
+                  <p class="text-xs text-slate-400">Click any split row to highlight that segment on the GPS route map
+                    below.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <button id="an-copy-md" type="button"
                     class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
                     Copy Markdown
                   </button>
-                  <button id="an-export-csv" type="button"
+                  <button id="an-copy-csv" type="button"
                     class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
-                    Export CSV
+                    Copy CSV
                   </button>
-                  <button id="an-export-json" type="button"
+                  <button id="an-copy-json" type="button"
                     class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer">
-                    Export JSON (Laps)
+                    Copy JSON
                   </button>
                 </div>
               </div>
@@ -447,63 +558,87 @@
                 <table class="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
                   <thead>
                     <tr class="border-b border-ptborder bg-slate-900/70 text-[11px] uppercase text-slate-400">
-                      <th class="py-3 px-4">Split</th>
-                      <th class="py-3 px-4">Distance</th>
-                      <th class="py-3 px-4">Time</th>
-                      <th class="py-3 px-4">Pace (/km)</th>
-                      <th class="py-3 px-4 text-right">Elev + / -</th>
+                      <th class="py-3 px-4">Split (# / Distance)</th>
+                      <th class="py-3 px-4">Split Time</th>
+                      <th class="py-3 px-4">Pace (min/km)</th>
+                      <th class="py-3 px-4 min-w-[140px] sm:min-w-[180px]">Pace Bar</th>
+                      <th class="py-3 px-4 text-right">Elev Gain/Loss</th>
                       <th class="py-3 px-4 text-right">Avg HR</th>
-                      <th class="py-3 px-4 text-right">Elapsed</th>
+                      <th class="py-3 px-4 text-right">Cumulative Time</th>
                     </tr>
                   </thead>
                   <tbody id="an-splits-body" class="divide-y divide-slate-800/80"></tbody>
                 </table>
               </div>
             </div>
-        
-            <!-- Route Map & Telemetry Chart -->
+
+            <!-- Route Map & Telemetry Profile Grid -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <div class="lg:col-span-5 bg-ptcard border border-ptborder rounded-2xl p-4 space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <h3 class="text-sm font-bold">GPS Route Map</h3>
+              <!-- GPS Route Map & KM Milestones -->
+              <div class="lg:col-span-5 bg-ptcard border border-ptborder rounded-2xl flex flex-col overflow-hidden">
+                <div class="p-4 border-b border-ptborder flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-sm font-bold">GPS Route Map &amp; KM Milestones</h3>
+                    <p class="text-[11px] text-slate-400">Click KM badges or hover along the route</p>
+                  </div>
                   <div class="flex items-center gap-1.5">
                     <button id="an-map-color" type="button"
                       class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">
                       Color: Pace
                     </button>
                     <button id="an-map-clear" type="button"
-                      class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/15 text-sky-300 cursor-pointer">
+                      class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 cursor-pointer">
                       Clear
                     </button>
                   </div>
                 </div>
-                <div class="relative h-[300px] bg-slate-950 rounded-xl border border-ptborder p-2">
+                <div class="relative h-[340px] bg-slate-950 p-2">
                   <canvas id="an-route-canvas" class="w-full h-full block cursor-crosshair"></canvas>
-                  <div id="an-map-hover"
-                    class="hidden pointer-events-none absolute bottom-3 left-3 bg-slate-900/95 text-white px-2.5 py-1 rounded-lg text-[11px] font-mono border border-slate-700">
+                  <div
+                    class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                    <div
+                      class="bg-slate-900/90 backdrop-blur px-2.5 py-1 rounded-lg border border-slate-700 text-[11px] flex items-center gap-2.5 text-slate-300">
+                      <span class="flex items-center gap-1"><span
+                          class="w-2 h-2 rounded-full bg-emerald-500"></span>Start</span>
+                      <span class="flex items-center gap-1"><span
+                          class="w-2 h-2 rounded-full bg-rose-500"></span>Finish</span>
+                      <span class="flex items-center gap-1"><span
+                          class="w-2 h-2 rounded-full bg-sky-500"></span>Milestone</span>
+                    </div>
+                    <div id="an-map-hover"
+                      class="hidden bg-slate-900/95 text-white px-2.5 py-1 rounded-lg text-[11px] font-mono border border-slate-700">
+                    </div>
                   </div>
                 </div>
               </div>
-        
-              <div class="lg:col-span-7 bg-ptcard border border-ptborder rounded-2xl p-4 space-y-3">
+
+              <!-- Telemetry Profile -->
+              <div
+                class="lg:col-span-7 bg-ptcard border border-ptborder rounded-2xl p-4 flex flex-col justify-between space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <h3 class="text-sm font-bold">Telemetry Profile</h3>
-                  <div class="flex items-center gap-1.5">
+                  <div>
+                    <h3 class="text-sm font-bold">Telemetry Profile</h3>
+                    <p class="text-[11px] text-slate-400">Hover across the chart to sync position on the route map</p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
                     <button id="an-tog-pace" type="button"
-                      class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 cursor-pointer">
-                      Pace
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 transition cursor-pointer">
+                      <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                      <span>Pace</span>
                     </button>
                     <button id="an-tog-hr" type="button"
-                      class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 cursor-pointer">
-                      HR
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 transition cursor-pointer">
+                      <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                      <span>HR</span>
                     </button>
                     <button id="an-tog-ele" type="button"
-                      class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 cursor-pointer">
-                      Elevation
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition cursor-pointer">
+                      <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                      <span>Elevation</span>
                     </button>
                   </div>
                 </div>
-                <div class="relative h-[300px] bg-slate-950 rounded-xl border border-ptborder p-2">
+                <div class="relative h-[310px] bg-slate-950 rounded-xl border border-ptborder p-2">
                   <canvas id="an-chart-canvas" class="w-full h-full block cursor-crosshair"></canvas>
                   <div id="an-chart-tooltip"
                     class="hidden pointer-events-none absolute top-3 left-3 bg-slate-900/95 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-mono border border-slate-700 space-y-0.5">
@@ -534,6 +669,7 @@
   </div>
 
   <script src="/app.js"></script>
+  <script src="/analyzer.js"></script>
 </body>
 
 </html>
