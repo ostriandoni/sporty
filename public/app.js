@@ -47,7 +47,8 @@
     panels: {
       adjust: document.getElementById('panel-adjust'),
       phd: document.getElementById('panel-phd'),
-      merge: document.getElementById('panel-merge')
+      merge: document.getElementById('panel-merge'),
+      analyzer: document.getElementById('panel-analyzer')
     },
     formAdjust: document.getElementById('form-adjust'),
     adjustFile: document.getElementById('adjust-file'),
@@ -136,13 +137,16 @@
     const labels = {
       adjust: 'TOOL: TIME ADJUST (1 GPX)',
       phd: 'TOOL: PACE x HR x DISTANCE',
-      merge: 'TOOL: GPX STITCHER (2 GPX)'
+      merge: 'TOOL: GPX STITCHER (2 GPX)',
+      analyzer: 'TOOL: RUN ANALYZER'
     };
     els.workspaceBadge.textContent = labels[toolName] || toolName.toUpperCase();
 
     Object.entries(els.panels).forEach(([key, panel]) => {
       panel.classList.toggle('hidden', key !== toolName);
     });
+
+    window.dispatchEvent(new CustomEvent('powergpx:tool-opened', { detail: { toolName } }));
   }
 
   async function inspectGPXFile(file) {
@@ -433,6 +437,10 @@
       els.btnInstallPwa.classList.add('hidden');
     });
   }
+
+  window.PowerGPX = {
+    showToast
+  };
 
   async function init() {
     els.phdLapsJson.value = JSON.stringify(SAMPLE_LAPS, null, 2);
