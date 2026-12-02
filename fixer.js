@@ -5,7 +5,58 @@ const path = require('path');
 const fallbackStepMs = 1000;
 // Reasonable limit for the interval between GPX points (e.g., 60 seconds); anything greater is considered an anomaly or a jump
 const maxNormalStepMs = 60 * 1000;
+// Maximum single-step HR drop (bpm) before treating it as a sensor/stitch anomaly and holding previous HR
+const maxNormalHrDrop = 15;
 const timeRegex = /(<time\b[^>]*>)([\s\S]*?)(<\/time>)/gi;
+const hrRegex = /(<((?:[a-z0-9_-]+:)?(?:hr|heartrate))\b[^>]*>)([\s\S]*?)(<\/\2>)/gi;
+
+function extractValidHrs(xmlContent) {
+  const hrs = [];
+  hrRegex.lastIndex = 0;
+  let match;
+  while ((match = hrRegex.exec(xmlContent)) !== null) {
+    const val = parseFloat(String(match[3] || '').trim());
+    if (!Number.isNaN(val) && val > 25 && val < 245) {
+      hrs.push(Math.round(val));
+    }
+  }
+  return hrs;
+}
+
+function stitchHeartRates(xmlContent, options = {}) {
+  let lastConsistentHr =
+    typeof options.anchorHr === 'number' && Number.isFinite(options.anchorHr)
+      ? Math.round(options.anchorHr)
+      : null;
+  const dropThreshold =
+    typeof options.maxDrop === 'number' && Number.isFinite(options.maxDrop)
+      ? options.maxDrop
+      : maxNormalHrDrop;
+
+  let hrFixedCount = 0;
+
+  const updatedXml = xmlContent.replace(hrRegex, (match, openTag, _tagName, rawHr, closeTag) => {
+    const parsed = parseFloat(String(rawHr || '').trim());
+    if (Number.isNaN(parsed) || parsed <= 25 || parsed >= 245) {
+      return match;
+    }
+
+    const currHr = Math.round(parsed);
+    if (lastConsistentHr !== null && lastConsistentHr - currHr >= dropThreshold) {
+      hrFixedCount += 1;
+      return `${openTag}${lastConsistentHr}${closeTag}`;
+    }
+
+    lastConsistentHr = currHr;
+    return match;
+  });
+
+  return {
+    xml: updatedXml,
+    hrFixedCount,
+    lastHr: lastConsistentHr
+  };
+}
 
 function extractValidTimesMs(xmlContent) {
   const times = [];
@@ -89,11 +140,14 @@ function mergeTwoGPXFiles(file1Path, file2Path, outputPath) {
 
   const file1EndMs = file1Times[file1Times.length - 1];
   const anchorStartMs = file1EndMs + fallbackStepMs;
+  const file1Hrs = extractValidHrs(xml1);
+  const file1LastHr = file1Hrs.length > 0 ? file1Hrs[file1Hrs.length - 1] : null;
 
-  const stitched = stitchTimeTags(xml2, { anchorStartMs });
-  if (stitched.updatedCount === 0) {
+  const stitchedTime = stitchTimeTags(xml2, { anchorStartMs });
+  if (stitchedTime.updatedCount === 0) {
     throw new Error('File GPX kedua tidak memiliki tag <time> yang valid.');
   }
+  const stitchedHr = stitchHeartRates(stitchedTime.xml, { anchorHr: file1LastHr });
 
   // Merge the contents of <trkseg> from file 2 to the end of the <trk> in file 1, if possible
   // or wrap both in a valid <gpx>
@@ -101,20 +155,17 @@ function mergeTwoGPXFiles(file1Path, file2Path, outputPath) {
   let mergedXml;
 
   if (segMatches.length > 0 && /<\/trk\s*>/i.test(xml1)) {
-    const appendedSegs = segMatches
-      .map((m) => stitchTimeTags(m[0], { anchorStartMs: m.index === segMatches[0].index ? anchorStartMs : null }))
-      .map((r) => r.xml)
-      .join('\n');
-
-    // Recalculate sequentially to ensure that the steps between segments remain consistent
+    // Recalculate sequentially to ensure that the steps and HR between segments remain consistent
     let runningOrigMs = null;
     let runningCorrMs = null;
     let firstPt = true;
     let totalUpdated = 0;
+    let runningHr = file1LastHr;
+    let totalHrFixed = 0;
 
     const resequencedSegs = segMatches
-      .map((m) =>
-        m[0].replace(timeRegex, (match, openTag, rawTime, closeTag) => {
+      .map((m) => {
+        const timeFixedSeg = m[0].replace(timeRegex, (match, openTag, rawTime, closeTag) => {
           const parsedMs = Date.parse(String(rawTime || '').trim());
           if (Number.isNaN(parsedMs)) return match;
 
@@ -134,8 +185,13 @@ function mergeTwoGPXFiles(file1Path, file2Path, outputPath) {
 
           const iso = new Date(nextMs).toISOString().replace(/\.\d{3}Z$/, 'Z');
           return `${openTag}${iso}${closeTag}`;
-        })
-      )
+        });
+
+        const hrRes = stitchHeartRates(timeFixedSeg, { anchorHr: runningHr });
+        runningHr = hrRes.lastHr;
+        totalHrFixed += hrRes.hrFixedCount;
+        return hrRes.xml;
+      })
       .join('\n');
 
     mergedXml = xml1.replace(/<\/trk\s*>/i, `\n${resequencedSegs}\n</trk>`);
@@ -151,18 +207,19 @@ function mergeTwoGPXFiles(file1Path, file2Path, outputPath) {
       file2NewEndIso: runningCorrMs
         ? new Date(runningCorrMs).toISOString().replace(/\.\d{3}Z$/, 'Z')
         : null,
-      updatedCount: totalUpdated
+      updatedCount: totalUpdated,
+      hrFixedCount: totalHrFixed
     };
   }
 
   // Fallback for non-standard XML structure: combine the content within <gpx>
-  const inner2 = stitched.xml
+  const inner2 = stitchedHr.xml
     .replace(/^[\s\S]*?<gpx\b[^>]*>/i, '')
     .replace(/<\/gpx\s*>[\s\S]*$/i, '');
 
   mergedXml = /<\/gpx\s*>/i.test(xml1)
     ? xml1.replace(/<\/gpx\s*>/i, `\n${inner2}\n</gpx>`)
-    : `${xml1}\n${stitched.xml}`;
+    : `${xml1}\n${stitchedHr.xml}`;
 
   if (outputPath) {
     fs.writeFileSync(path.resolve(outputPath), mergedXml, 'utf8');
@@ -172,10 +229,11 @@ function mergeTwoGPXFiles(file1Path, file2Path, outputPath) {
     xml: mergedXml,
     file1EndIso: new Date(file1EndMs).toISOString().replace(/\.\d{3}Z$/, 'Z'),
     file2NewStartIso: new Date(anchorStartMs).toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    file2NewEndIso: stitched.lastTimeMs
-      ? new Date(stitched.lastTimeMs).toISOString().replace(/\.\d{3}Z$/, 'Z')
+    file2NewEndIso: stitchedTime.lastTimeMs
+      ? new Date(stitchedTime.lastTimeMs).toISOString().replace(/\.\d{3}Z$/, 'Z')
       : null,
-    updatedCount: stitched.updatedCount
+    updatedCount: stitchedTime.updatedCount,
+    hrFixedCount: stitchedHr.hrFixedCount
   };
 }
 
@@ -212,6 +270,8 @@ if (require.main === module) {
 
 module.exports = {
   stitchTimeTags,
+  stitchHeartRates,
   mergeTwoGPXFiles,
-  extractValidTimesMs
+  extractValidTimesMs,
+  extractValidHrs
 };

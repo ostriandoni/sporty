@@ -28,6 +28,7 @@ module.exports = async (req, res) => {
         xml: result.xml,
         summary: {
           updatedCount: result.updatedCount,
+          hrFixedCount: result.hrFixedCount,
           file1EndIso: result.file1EndIso,
           file2NewStartIso: result.file2NewStartIso,
           file2NewEndIso: result.file2NewEndIso
