@@ -80,6 +80,8 @@
     repGpxMeta: document.getElementById('rep-gpx-meta'),
     repLapCount: document.getElementById('rep-lap-count'),
     repLapsContainer: document.getElementById('rep-laps-container'),
+    repBtnApplyFirst: document.getElementById('rep-btn-apply-first'),
+    repBtnNegativeSplit: document.getElementById('rep-btn-negative-split'),
     formBasicEditor: document.getElementById('form-basic-editor'),
     beGpxFile: document.getElementById('be-gpx-file'),
     beGpxMeta: document.getElementById('be-gpx-meta'),
@@ -587,6 +589,51 @@
 
     els.repLapCount?.addEventListener('input', () => {
       renderReplicatorRows(els.repLapCount.value);
+    });
+
+    // Helper: convert pace string (mm:ss) to total seconds
+    function paceToSeconds(paceStr) {
+      const [m, s] = paceStr.split(':').map(Number);
+      return m * 60 + s;
+    }
+    // Helper: convert seconds to pace string (mm:ss)
+    function secondsToPace(totalSec) {
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    // Apply Lap 1 to All
+    els.repBtnApplyFirst?.addEventListener('click', () => {
+      const rows = Array.from(els.repLapsContainer?.querySelectorAll('[data-rep-lap]') || []);
+      if (rows.length < 2) return showToast('Need at least 2 laps to apply.', 'info');
+      const firstPace = rows[0]?.querySelector('.rep-pace-input')?.value?.trim();
+      const firstHr = rows[0]?.querySelector('.rep-hr-input')?.value?.trim();
+      if (!firstPace || !firstHr) return showToast('Lap 1 must have pace and HR filled.', 'error');
+      rows.forEach((row, i) => {
+        if (i === 0) return;
+        row.querySelector('.rep-pace-input').value = firstPace;
+        row.querySelector('.rep-hr-input').value = firstHr;
+      });
+      showToast(`Applied Lap 1 values (${firstPace}/km, ${firstHr} bpm) to all ${rows.length} laps.`, 'success');
+    });
+
+    // Negative Split Generator: each lap faster by -5s/km, HR +2 bpm
+    els.repBtnNegativeSplit?.addEventListener('click', () => {
+      const rows = Array.from(els.repLapsContainer?.querySelectorAll('[data-rep-lap]') || []);
+      if (rows.length < 2) return showToast('Need at least 2 laps for negative splits.', 'info');
+      const firstPace = rows[0]?.querySelector('.rep-pace-input')?.value?.trim();
+      const firstHr = rows[0]?.querySelector('.rep-hr-input')?.value?.trim();
+      if (!firstPace || !firstHr) return showToast('Lap 1 must have pace and HR filled to generate negative splits.', 'error');
+      const baseSec = paceToSeconds(firstPace);
+      const baseHr = Number(firstHr);
+      rows.forEach((row, i) => {
+        const targetSec = baseSec - i * 5; // -5s/km per lap
+        const targetHr = baseHr + i * 2;   // +2 bpm per lap
+        row.querySelector('.rep-pace-input').value = secondsToPace(targetSec);
+        row.querySelector('.rep-hr-input').value = String(targetHr);
+      });
+      showToast(`Generated negative splits: -5s/km & +2 bpm per lap from Lap 1 (${firstPace}/km, ${firstHr} bpm).`, 'success');
     });
 
     els.repGpxFile?.addEventListener('change', async () => {
