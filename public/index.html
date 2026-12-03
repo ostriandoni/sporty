@@ -262,6 +262,23 @@
               </span>
             </div>
           </button>
+
+          <button type="button" data-open-tool="replicator"
+            class="tool-card bg-white dark:bg-ptcard hover:bg-slate-50 dark:hover:bg-slate-900/90 border border-slate-200 dark:border-ptborder hover:border-sky-500/60 dark:hover:border-sky-500/60 rounded-2xl p-5 flex items-center gap-4 text-left shadow-sm dark:shadow-none transition group cursor-pointer">
+            <div
+              class="w-12 h-12 shrink-0 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-2xl group-hover:scale-105 transition">
+              🔁
+            </div>
+            <div class="min-w-0">
+              <h3
+                class="font-bold text-base text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition truncate">
+                Lap Replicator</h3>
+              <span
+                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                1 GPX → N Laps
+              </span>
+            </div>
+          </button>
         </div>
       </section>
 
@@ -774,6 +791,50 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- PANEL 5: LAP REPLICATOR -->
+        <div id="panel-replicator"
+          class="tool-panel hidden bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-6 space-y-5 shadow-sm dark:shadow-none">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white">Lap Replicator</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Repeat a single recorded lap <code class="text-sky-600 dark:text-sky-300">N</code> times with advancing
+              timestamps while preserving natural pace &amp; heart rate fluctuations.
+            </p>
+          </div>
+
+          <form id="form-replicator" class="space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">1. Single Lap GPX File (.gpx)</label>
+                <input id="rep-gpx-file" type="file" accept=".gpx,application/gpx+xml,text/xml" required
+                  class="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:font-semibold hover:file:bg-sky-500 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-1.5" />
+                <p id="rep-gpx-meta" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 font-mono"></p>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">2. Number of Laps</label>
+                <input id="rep-lap-count" type="number" min="1" max="50" value="3" required
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Set how many laps to repeat (1–50).
+                  Each lap gets its own target Avg Pace &amp; Avg HR below.</p>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-ptborder rounded-xl p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">Per-Lap Targets (Avg Pace &amp; Avg HR)</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">Natural fluctuations follow the original lap profile</span>
+              </div>
+              <div id="rep-laps-container" class="space-y-2.5"></div>
+            </div>
+
+            <button type="submit"
+              class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 font-semibold text-sm text-white transition cursor-pointer">
+              Replicate Laps
+            </button>
+          </form>
         </div>
 
         <!-- RESULT BOX -->

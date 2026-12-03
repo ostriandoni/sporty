@@ -48,7 +48,8 @@
       adjust: document.getElementById('panel-adjust'),
       phd: document.getElementById('panel-phd'),
       merge: document.getElementById('panel-merge'),
-      analyzer: document.getElementById('panel-analyzer')
+      analyzer: document.getElementById('panel-analyzer'),
+      replicator: document.getElementById('panel-replicator')
     },
     formAdjust: document.getElementById('form-adjust'),
     adjustFile: document.getElementById('adjust-file'),
@@ -73,6 +74,11 @@
     mergeStitchPreview: document.getElementById('merge-stitch-preview'),
     stitchLine1: document.getElementById('stitch-line-1'),
     stitchLine2: document.getElementById('stitch-line-2'),
+    formReplicator: document.getElementById('form-replicator'),
+    repGpxFile: document.getElementById('rep-gpx-file'),
+    repGpxMeta: document.getElementById('rep-gpx-meta'),
+    repLapCount: document.getElementById('rep-lap-count'),
+    repLapsContainer: document.getElementById('rep-laps-container'),
     resultBox: document.getElementById('result-box'),
     resultFilename: document.getElementById('result-filename'),
     resultSummary: document.getElementById('result-summary'),
@@ -167,7 +173,8 @@
       adjust: 'TOOL: TIME ADJUST (1 GPX)',
       phd: 'TOOL: PACE x HR x DISTANCE',
       merge: 'TOOL: GPX STITCHER (2 GPX)',
-      analyzer: 'TOOL: RUN ANALYZER'
+      analyzer: 'TOOL: RUN ANALYZER',
+      replicator: 'TOOL: LAP REPLICATOR'
     };
     els.workspaceBadge.textContent = labels[toolName] || toolName.toUpperCase();
 
@@ -498,6 +505,155 @@
       const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
       applyTheme(next);
     });
+
+    // Lap Replicator events
+    let repDefaultPace = '6:00';
+    let repDefaultHr = 145;
+
+    function getReplicatorRowValues() {
+      if (!els.repLapsContainer) return [];
+      const rows = Array.from(els.repLapsContainer.querySelectorAll('[data-rep-lap]'));
+      return rows.map((row) => ({
+        p: row.querySelector('.rep-pace-input')?.value?.trim() || repDefaultPace,
+        h: row.querySelector('.rep-hr-input')?.value?.trim() || String(repDefaultHr)
+      }));
+    }
+
+    function renderReplicatorRows(count, forceDefaults = false) {
+      if (!els.repLapsContainer) return;
+      const n = Math.max(1, Math.min(50, Number(count) || 1));
+      const existing = forceDefaults ? [] : getReplicatorRowValues();
+      const html = [];
+      for (let i = 0; i < n; i++) {
+        const paceVal = existing[i]?.p || repDefaultPace;
+        const hrVal = existing[i]?.h || String(repDefaultHr);
+        html.push(`
+          <div data-rep-lap="${i}" class="grid grid-cols-12 gap-2.5 items-center">
+            <div class="col-span-12 sm:col-span-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+              Lap #${i + 1}
+            </div>
+            <div class="col-span-6 sm:col-span-5">
+              <label class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">Avg Pace (mm:ss /km)</label>
+              <input type="text" required pattern="\\d{1,3}:\\d{2}" value="${paceVal}" placeholder="6:00"
+                class="rep-pace-input w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
+            </div>
+            <div class="col-span-6 sm:col-span-5">
+              <label class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">Avg HR (bpm)</label>
+              <input type="number" required min="26" max="244" value="${hrVal}" placeholder="145"
+                class="rep-hr-input w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
+            </div>
+          </div>
+        `);
+      }
+      els.repLapsContainer.innerHTML = html.join('');
+    }
+
+    function haversineMetersSimple(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    els.repLapCount?.addEventListener('input', () => {
+      renderReplicatorRows(els.repLapCount.value);
+    });
+
+    els.repGpxFile?.addEventListener('change', async () => {
+      const file = els.repGpxFile.files?.[0];
+      if (!file) {
+        if (els.repGpxMeta) els.repGpxMeta.textContent = '';
+        return;
+      }
+      try {
+        const text = await file.text();
+        const xmlDoc = new DOMParser().parseFromString(text, 'application/xml');
+        const trkpts = Array.from(xmlDoc.querySelectorAll('trkpt'));
+        let distM = 0;
+        let prevLat = null;
+        let prevLon = null;
+        let firstMs = null;
+        let lastMs = null;
+        let hrSum = 0;
+        let hrCount = 0;
+
+        for (const pt of trkpts) {
+          const lat = parseFloat(pt.getAttribute('lat'));
+          const lon = parseFloat(pt.getAttribute('lon'));
+          if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+            if (prevLat !== null) distM += haversineMetersSimple(prevLat, prevLon, lat, lon);
+            prevLat = lat;
+            prevLon = lon;
+          }
+          const tEl = pt.querySelector('time');
+          const tMs = tEl ? Date.parse(tEl.textContent.trim()) : NaN;
+          if (!Number.isNaN(tMs)) {
+            if (firstMs === null) firstMs = tMs;
+            lastMs = tMs;
+          }
+          const desc = pt.getElementsByTagName('*');
+          for (let i = 0; i < desc.length; i++) {
+            const ln = (desc[i].localName || desc[i].nodeName).toLowerCase();
+            if (ln === 'hr' || ln.endsWith(':hr') || ln === 'heartrate') {
+              const hrVal = parseFloat(desc[i].textContent.trim());
+              if (!Number.isNaN(hrVal) && hrVal > 25 && hrVal < 245) {
+                hrSum += hrVal;
+                hrCount++;
+              }
+            }
+          }
+        }
+
+        const distKm = distM / 1000;
+        const durSec = firstMs !== null && lastMs !== null && lastMs > firstMs ? (lastMs - firstMs) / 1000 : 0;
+        if (distKm > 0 && durSec > 0) {
+          const paceSec = Math.round(durSec / distKm);
+          repDefaultPace = `${Math.floor(paceSec / 60)}:${String(paceSec % 60).padStart(2, '0')}`;
+        }
+        if (hrCount > 0) {
+          repDefaultHr = Math.round(hrSum / hrCount);
+        }
+        if (els.repGpxMeta) {
+          els.repGpxMeta.textContent = `${file.name} • ${distKm.toFixed(2)} km • ${trkpts.length} pts • Orig Pace ${repDefaultPace}/km • Orig HR ${hrCount > 0 ? repDefaultHr + ' bpm' : 'N/A'}`;
+        }
+        renderReplicatorRows(els.repLapCount?.value || 3, true);
+      } catch {
+        if (els.repGpxMeta) els.repGpxMeta.textContent = file.name;
+      }
+    });
+
+    els.formReplicator?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const gpxFile = els.repGpxFile?.files?.[0];
+      if (!gpxFile) return showToast('Please select a single-lap GPX file first.', 'error');
+
+      const rawRows = getReplicatorRowValues();
+      const laps = [];
+      for (let i = 0; i < rawRows.length; i++) {
+        const p = rawRows[i].p;
+        const h = Number(rawRows[i].h);
+        if (!/^\d{1,3}:\d{2}$/.test(p) || !Number.isFinite(h) || h <= 25 || h >= 245) {
+          return showToast(`Invalid pace (mm:ss) or HR (26-244) on Lap #${i + 1}.`, 'error');
+        }
+        laps.push({ p, h });
+      }
+
+      try {
+        showToast(`Replicating ${laps.length} laps...`, 'info');
+        const fd = new FormData();
+        fd.append('gpx', gpxFile);
+        fd.append('laps', JSON.stringify(laps));
+        const data = await postFormData('/api/replicate', fd);
+        showResult(data.filename, data.summary, data.xml);
+        showToast('Lap replication completed.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    renderReplicatorRows(els.repLapCount?.value || 3);
   }
 
   window.PowerGPX = {
