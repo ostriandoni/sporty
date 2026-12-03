@@ -486,6 +486,18 @@
       URL.revokeObjectURL(url);
     });
 
+    // Analyze result directly in Run Analyzer
+    document.getElementById('btn-analyze-result')?.addEventListener('click', () => {
+      if (!state.lastDownload?.xmlContent) return;
+      const { xmlContent, filename } = state.lastDownload;
+      openTool('analyzer');
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new CustomEvent('powergpx:load-gpx-xml', {
+          detail: { xml: xmlContent, filename }
+        }));
+      });
+    });
+
     // PWA Install prompt
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
