@@ -49,7 +49,8 @@
       phd: document.getElementById('panel-phd'),
       merge: document.getElementById('panel-merge'),
       analyzer: document.getElementById('panel-analyzer'),
-      replicator: document.getElementById('panel-replicator')
+      replicator: document.getElementById('panel-replicator'),
+      'basic-editor': document.getElementById('panel-basic-editor')
     },
     formAdjust: document.getElementById('form-adjust'),
     adjustFile: document.getElementById('adjust-file'),
@@ -79,6 +80,20 @@
     repGpxMeta: document.getElementById('rep-gpx-meta'),
     repLapCount: document.getElementById('rep-lap-count'),
     repLapsContainer: document.getElementById('rep-laps-container'),
+    formBasicEditor: document.getElementById('form-basic-editor'),
+    beGpxFile: document.getElementById('be-gpx-file'),
+    beGpxMeta: document.getElementById('be-gpx-meta'),
+    beTotalDistance: document.getElementById('be-total-distance'),
+    beName: document.getElementById('be-name'),
+    beType: document.getElementById('be-type'),
+    beTrimPreset: document.getElementById('be-trim-preset'),
+    beTrimCustom: document.getElementById('be-trim-custom'),
+    beTrimHint: document.getElementById('be-trim-hint'),
+    beCreatorSelect: document.getElementById('be-creator-select'),
+    beCreatorCustom: document.getElementById('be-creator-custom'),
+    beBtnLoadOriginal: document.getElementById('be-btn-load-original'),
+    beBtnResetAll: document.getElementById('be-btn-reset-all'),
+    beBtnAutoName: document.getElementById('be-btn-auto-name'),
     resultBox: document.getElementById('result-box'),
     resultFilename: document.getElementById('result-filename'),
     resultSummary: document.getElementById('result-summary'),
@@ -174,7 +189,8 @@
       phd: 'TOOL: PACE x HR x DISTANCE',
       merge: 'TOOL: GPX STITCHER (2 GPX)',
       analyzer: 'TOOL: RUN ANALYZER',
-      replicator: 'TOOL: LAP REPLICATOR'
+      replicator: 'TOOL: LAP REPLICATOR',
+      'basic-editor': 'TOOL: BASIC EDITOR'
     };
     els.workspaceBadge.textContent = labels[toolName] || toolName.toUpperCase();
 
@@ -660,6 +676,193 @@
         const data = await postFormData('/api/replicate', fd);
         showResult(data.filename, data.summary, data.xml);
         showToast('Lap replication completed.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // Basic Editor events
+    let beOriginalValues = { name: '', type: '', creator: '', totalDistanceKm: 0 };
+
+    async function inspectBasicEditorGPX(file) {
+      if (!file) return null;
+      const text = await file.text();
+      const matches = [...text.matchAll(/<time\b[^>]*>([\s\S]*?)<\/time>/gi)];
+      const validTimes = matches
+        .map((m) => m[1].trim())
+        .filter((t) => !Number.isNaN(Date.parse(t)));
+
+      // Extract distance from trkpt elements
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(text, 'application/xml');
+      const trkpts = Array.from(xmlDoc.querySelectorAll('trkpt'));
+      let totalDist = 0;
+      let prevLat = null, prevLon = null;
+      for (const pt of trkpts) {
+        const lat = parseFloat(pt.getAttribute('lat'));
+        const lon = parseFloat(pt.getAttribute('lon'));
+        if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+          if (prevLat !== null) {
+            const R = 6371000;
+            const toRad = (d) => (d * Math.PI) / 180;
+            const dLat = toRad(lat - prevLat);
+            const dLon = toRad(lon - prevLon);
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(prevLat)) * Math.cos(toRad(lat)) * Math.sin(dLon / 2) ** 2;
+            totalDist += R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+          }
+          prevLat = lat;
+          prevLon = lon;
+        }
+      }
+
+      // Extract original name and type
+      const nameEl = xmlDoc.querySelector('trk > name') || xmlDoc.querySelector('metadata > name');
+      const typeEl = xmlDoc.querySelector('trk > type');
+      const creatorAttr = xmlDoc.querySelector('gpx')?.getAttribute('creator');
+
+      return {
+        name: file.name,
+        sizeKb: (file.size / 1024).toFixed(1),
+        timeCount: validTimes.length,
+        startTime: validTimes[0] || null,
+        endTime: validTimes[validTimes.length - 1] || null,
+        totalDistanceKm: totalDist / 1000,
+        originalName: nameEl?.textContent?.trim() || '',
+        originalType: typeEl?.textContent?.trim() || '',
+        originalCreator: creatorAttr || ''
+      };
+    }
+
+    els.beGpxFile?.addEventListener('change', async () => {
+      const file = els.beGpxFile.files?.[0];
+      if (!file) {
+        els.beGpxMeta.textContent = '';
+        els.beTotalDistance.value = '';
+        beOriginalValues = { name: '', type: '', creator: '', totalDistanceKm: 0 };
+        return;
+      }
+      try {
+        const info = await inspectBasicEditorGPX(file);
+        beOriginalValues = {
+          name: info.originalName,
+          type: info.originalType,
+          creator: info.originalCreator,
+          totalDistanceKm: info.totalDistanceKm
+        };
+        els.beGpxMeta.textContent = `${info.name} (${info.sizeKb} KB) • ${info.timeCount} time points`;
+        els.beTotalDistance.value = info.totalDistanceKm.toFixed(2) + ' km';
+
+        // Update trim preset max values (disable presets > total distance)
+        const totalKm = info.totalDistanceKm;
+        Array.from(els.beTrimPreset.options).forEach((opt, idx) => {
+          if (idx === 0) return;
+          const val = parseFloat(opt.value);
+          opt.disabled = val >= totalKm;
+          if (val >= totalKm) opt.textContent += ` (max: ${totalKm.toFixed(2)} km)`;
+        });
+        els.beTrimCustom.max = totalKm.toFixed(2);
+        els.beTrimCustom.placeholder = `e.g., ${Math.min(10, totalKm - 0.01).toFixed(2)}`;
+      } catch {
+        els.beGpxMeta.textContent = file.name;
+      }
+    });
+
+    els.beTrimPreset?.addEventListener('change', () => {
+      const val = els.beTrimPreset.value;
+      if (val) {
+        els.beTrimCustom.value = val;
+        els.beTrimHint.classList.add('hidden');
+      }
+    });
+
+    els.beTrimCustom?.addEventListener('input', () => {
+      const val = parseFloat(els.beTrimCustom.value);
+      const max = parseFloat(els.beTrimCustom.max) || beOriginalValues.totalDistanceKm;
+      if (val > 0 && val < max) {
+        els.beTrimHint.classList.add('hidden');
+        els.beTrimCustom.classList.remove('border-rose-500');
+        els.beTrimCustom.classList.add('border-slate-300');
+      } else if (val >= max) {
+        els.beTrimHint.classList.remove('hidden');
+        els.beTrimHint.textContent = `Distance cannot exceed total (${max.toFixed(2)} km)`;
+        els.beTrimCustom.classList.add('border-rose-500');
+        els.beTrimCustom.classList.remove('border-slate-300');
+      } else {
+        els.beTrimHint.classList.add('hidden');
+        els.beTrimCustom.classList.remove('border-rose-500');
+        els.beTrimCustom.classList.add('border-slate-300');
+      }
+    });
+
+    els.beCreatorSelect?.addEventListener('change', () => {
+      const val = els.beCreatorSelect.value;
+      if (val) {
+        els.beCreatorCustom.value = val;
+      }
+    });
+
+    els.beBtnLoadOriginal?.addEventListener('click', () => {
+      els.beName.value = beOriginalValues.name || 'Morning Run';
+      els.beType.value = beOriginalValues.type || 'running';
+      els.beCreatorSelect.value = '';
+      els.beCreatorCustom.value = beOriginalValues.creator || 'Amazfit Bip 5';
+      showToast('Original values loaded.', 'info');
+    });
+
+    els.beBtnResetAll?.addEventListener('click', () => {
+      els.beName.value = '';
+      els.beType.value = '';
+      els.beTrimPreset.value = '';
+      els.beTrimCustom.value = '';
+      els.beTrimHint.classList.add('hidden');
+      els.beTrimCustom.classList.remove('border-rose-500');
+      els.beCreatorSelect.value = '';
+      els.beCreatorCustom.value = '';
+      showToast('All fields reset.', 'info');
+    });
+
+    els.beBtnAutoName?.addEventListener('click', () => {
+      const file = els.beGpxFile.files?.[0];
+      if (!file) return showToast('Upload a GPX file first.', 'error');
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }).replace(':', '.');
+      els.beName.value = `${dateStr} Run`;
+      els.beType.value = 'running';
+      showToast('Auto-generated name applied.', 'success');
+    });
+
+    els.formBasicEditor?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = els.beGpxFile.files?.[0];
+      if (!file) return showToast('Please select a GPX file first.', 'error');
+
+      // Validate trim distance
+      const trimCustom = parseFloat(els.beTrimCustom.value);
+      const trimPreset = parseFloat(els.beTrimPreset.value);
+      const trimDistance = trimCustom || trimPreset;
+      const maxDistance = beOriginalValues.totalDistanceKm;
+
+      if (trimDistance && trimDistance >= maxDistance) {
+        return showToast(`Trim distance (${trimDistance} km) cannot exceed total distance (${maxDistance.toFixed(2)} km).`, 'error');
+      }
+
+      const name = els.beName.value.trim();
+      const type = els.beType.value.trim();
+      const creator = els.beCreatorCustom.value.trim() || els.beCreatorSelect.value.trim();
+
+      try {
+        showToast('Applying Basic Editor changes...', 'info');
+        const fd = new FormData();
+        fd.append('gpx', file);
+        if (name) fd.append('name', name);
+        if (type) fd.append('type', type);
+        if (creator) fd.append('creator', creator);
+        if (trimDistance) fd.append('trimDistanceKm', String(trimDistance));
+
+        const data = await postFormData('/api/basic-editor', fd);
+        showResult(data.filename, data.summary, data.xml);
+        showToast('Basic Editor completed.', 'success');
       } catch (err) {
         showToast(err.message, 'error');
       }
