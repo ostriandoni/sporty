@@ -1525,6 +1525,24 @@
       }
     });
 
+    window.addEventListener('powergpx:load-gpx-xml', (e) => {
+      const { xml, filename } = e.detail || {};
+      if (!xml) return;
+      try {
+        const parsed = parseGPX(xml, filename || 'Result.gpx');
+        state.activities.push(parsed);
+        state.activeIndex = state.activities.length - 1;
+        state.highlightedSplitIdx = null;
+        state.hoverPointIndex = null;
+        state.chartHoverIdx = null;
+        document.getElementById('an-map-clear')?.classList.add('hidden');
+        renderDashboard();
+        showToast(`Loaded "${parsed.name}" in Run Analyzer`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Failed to load GPX into Run Analyzer.', 'error');
+      }
+    });
+
     window.addEventListener('powergpx:theme-changed', () => {
       const activity = state.activities[state.activeIndex];
       if (activity && !panel.classList.contains('hidden')) {

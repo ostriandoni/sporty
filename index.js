@@ -414,6 +414,278 @@ function phdGPXFromXML(xml, laps) {
   };
 }
 
+function generateNaturalLapHR(targetHR, points, lapIdx, prevLapEndHr) {
+  const validHRs = points
+    .map((p) => p.originalHR)
+    .filter((hr) => Number.isFinite(hr) && hr > 25 && hr < 245);
+
+  if (validHRs.length === 0) {
+    return null;
+  }
+
+  const origAvg = validHRs.reduce((sum, hr) => sum + hr, 0) / validHRs.length;
+  const totalPts = points.length;
+  const origSeries = points.map((p) =>
+    Number.isFinite(p.originalHR) && p.originalHR > 25 && p.originalHR < 245
+      ? p.originalHR
+      : origAvg
+  );
+
+  let rawValues;
+  if (lapIdx === 0 || prevLapEndHr === null) {
+    // Lap 1: preserve the original lap's natural warmup & fluctuations shifted to targetHR
+    rawValues = origSeries.map((hr) => Math.max(40, Math.min(220, targetHR + (hr - origAvg))));
+  } else {
+    // Lap 2+: runner is already warmed up. Extract local fluctuations (detrended from cold warmup)
+    // and smoothly transition from prevLapEndHr to targetHR without any cliff or flat shelf.
+    const winRadius = Math.max(5, Math.floor(totalPts * 0.06));
+    const localFluct = origSeries.map((hr, i) => {
+      const a = Math.max(0, i - winRadius);
+      const b = Math.min(totalPts - 1, i + winRadius);
+      let sum = 0;
+      for (let k = a; k <= b; k++) sum += origSeries[k];
+      return Math.max(-8, Math.min(8, hr - sum / (b - a + 1)));
+    });
+
+    const decayLen = Math.max(1, totalPts * 0.14);
+    const unshifted = origSeries.map((_, i) => {
+      const ease = Math.exp(-i / decayLen);
+      const macroWave = Math.sin((i / Math.max(1, totalPts - 1)) * Math.PI * 2 + lapIdx * 1.3) * 2.0;
+      return targetHR + (prevLapEndHr - targetHR) * ease + (localFluct[i] + macroWave) * (1 - ease * 0.85);
+    });
+
+    // Shift interior points (after boundary) so the lap's exact mean equals targetHR
+    const anchorCount = Math.min(12, Math.floor(totalPts * 0.04));
+    const currentSum = unshifted.reduce((s, v) => s + v, 0);
+    const interiorCount = Math.max(1, totalPts - anchorCount);
+    const meanShift = (targetHR * totalPts - currentSum) / interiorCount;
+
+    rawValues = unshifted.map((v, i) => {
+      const ramp = i < anchorCount ? i / Math.max(1, anchorCount) : 1;
+      return Math.max(40, Math.min(220, v + meanShift * ramp));
+    });
+  }
+
+  const rounded = rawValues.map(Math.round);
+  const startAdjustIdx = lapIdx > 0 ? Math.min(12, Math.floor(totalPts * 0.04)) : 0;
+  let difference = Math.round(targetHR * rounded.length) - rounded.reduce((s, h) => s + h, 0);
+  let idx = startAdjustIdx;
+  let guard = 0;
+  while (difference !== 0 && guard < rounded.length * 5) {
+    if (difference > 0 && rounded[idx] < 220) {
+      rounded[idx]++;
+      difference--;
+    } else if (difference < 0 && rounded[idx] > 40) {
+      rounded[idx]--;
+      difference++;
+    }
+    idx++;
+    if (idx >= rounded.length) idx = startAdjustIdx;
+    guard++;
+  }
+
+  return rounded;
+}
+
+function replicateLapGPXFromXML(xml, laps) {
+  if (!Array.isArray(laps) || laps.length === 0) {
+    throw new Error("Invalid replicate lap data.");
+  }
+
+  const normalizedLaps = laps.map((lap, idx) => {
+    if (!lap || typeof lap.p !== "string" || !/^\d{1,3}:\d{2}$/.test(lap.p.trim())) {
+      throw new Error(`Invalid pace format on lap ${idx + 1}: ${lap?.p}`);
+    }
+    const [mins, secs] = lap.p.trim().split(":").map(Number);
+    const paceSeconds = mins * 60 + secs;
+    const hr = Number(lap.h);
+
+    if (!Number.isFinite(paceSeconds) || paceSeconds <= 0) {
+      throw new Error(`Invalid pace value on lap ${idx + 1}`);
+    }
+    if (!Number.isFinite(hr) || hr <= 25 || hr >= 245) {
+      throw new Error(`Invalid HR on lap ${idx + 1} (must be 26-244 bpm)`);
+    }
+
+    return {
+      p: lap.p.trim(),
+      h: Math.round(hr),
+      _paceSeconds: paceSeconds
+    };
+  });
+
+  const { gpx, points } = parseTrackPointsFromXML(xml);
+  const lapDistanceMeters = points[points.length - 1].distance;
+  const lapDistanceKm = lapDistanceMeters / 1000;
+  if (lapDistanceKm <= 0) {
+    throw new Error("Uploaded GPX lap has zero distance.");
+  }
+
+  // Compute clamped original segment durations & distances to preserve natural terrain/pace fluctuations
+  const rawDeltas = [];
+  const segDists = [];
+  for (let i = 1; i < points.length; i++) {
+    rawDeltas.push(points[i].originalTime - points[i - 1].originalTime);
+    segDists.push(Math.max(0.1, points[i].distance - points[i - 1].distance));
+  }
+  const validDeltas = rawDeltas.filter((d) => d > 0 && d <= 30000);
+  const fallbackDelta = validDeltas.length > 0
+    ? validDeltas.reduce((s, d) => s + d, 0) / validDeltas.length
+    : 1000;
+
+  const baseDeltas = rawDeltas.map((d) => {
+    if (!Number.isFinite(d) || d <= 0 || d > 30000) return fallbackDelta;
+    return Math.min(Math.max(d, 200), fallbackDelta * 3);
+  });
+
+  // Precompute smoothed & detrended local pace factors (immune to 1s GPS jitter)
+  const segCount = baseDeltas.length;
+  const smoothWin = 3;
+  const smoothedSegPaces = baseDeltas.map((_, i) => {
+    const a = Math.max(0, i - smoothWin);
+    const b = Math.min(segCount - 1, i + smoothWin);
+    let tSum = 0;
+    let dSum = 0;
+    for (let k = a; k <= b; k++) {
+      tSum += baseDeltas[k];
+      dSum += segDists[k];
+    }
+    return dSum > 0.5 ? tSum / dSum : fallbackDelta / 2.5;
+  });
+
+  const paceWinRadius = Math.max(10, Math.floor(segCount * 0.08));
+  const localPaceFactors = smoothedSegPaces.map((p, i) => {
+    const a = Math.max(0, i - paceWinRadius);
+    const b = Math.min(segCount - 1, i + paceWinRadius);
+    let sum = 0;
+    for (let k = a; k <= b; k++) sum += smoothedSegPaces[k];
+    const trend = sum / (b - a + 1);
+    const ratio = trend > 0 ? p / trend : 1;
+    return Math.max(0.9, Math.min(1.1, ratio));
+  });
+
+  const replicatedNodes = [];
+  let cursorTimeMs = points[0].originalTime;
+  let prevLapEndHr = null;
+  let prevLapEndPaceMsPerM = null;
+
+  for (let lapIdx = 0; lapIdx < normalizedLaps.length; lapIdx++) {
+    const lap = normalizedLaps[lapIdx];
+    const targetLapDurationMs = lapDistanceKm * lap._paceSeconds * 1000;
+    const targetPaceMsPerM = targetLapDurationMs / lapDistanceMeters;
+    const hrSeries = generateNaturalLapHR(lap.h, points, lapIdx, prevLapEndHr);
+
+    if (lapIdx > 0) {
+      const avgStepMs = Math.min(2000, Math.max(500, Math.round(targetLapDurationMs / Math.max(1, points.length - 1))));
+      cursorTimeMs += avgStepMs;
+    }
+
+    let rawSegDurations;
+    if (lapIdx === 0 || prevLapEndPaceMsPerM === null) {
+      rawSegDurations = baseDeltas.map((d, i) => {
+        const mod = 1 + 0.015 * Math.sin(((i + 1) / points.length) * Math.PI * 2 + lapIdx * 1.1);
+        return d * mod;
+      });
+    } else {
+      const decayLen = Math.max(1, segCount * 0.14);
+      rawSegDurations = segDists.map((dist, i) => {
+        const ease = Math.exp(-i / decayLen);
+        const macroWave = 1 + 0.02 * Math.sin((i / Math.max(1, segCount - 1)) * Math.PI * 2 + lapIdx * 1.1);
+        const blendedPace = targetPaceMsPerM + (prevLapEndPaceMsPerM - targetPaceMsPerM) * ease;
+        const factor = 1 + (localPaceFactors[i] - 1) * (1 - ease * 0.7);
+        return Math.max(1, dist * blendedPace * factor * macroWave);
+      });
+    }
+
+    const rawSum = rawSegDurations.reduce((s, d) => s + d, 0);
+    const scale = rawSum > 0 ? targetLapDurationMs / rawSum : 1;
+    const finalSegDurations = rawSegDurations.map((d) => Math.max(1, d * scale));
+
+    let lapTimeMs = cursorTimeMs;
+    for (let ptIdx = 0; ptIdx < points.length; ptIdx++) {
+      if (ptIdx > 0) {
+        lapTimeMs += finalSegDurations[ptIdx - 1];
+      }
+
+      const clonedNode = JSON.parse(JSON.stringify(points[ptIdx].node));
+      const timeNode = clonedNode.trkpt.find((child) => child && child.time);
+      updateTimeNode(timeNode, lapTimeMs);
+
+      if (hrSeries && hrSeries[ptIdx] !== undefined) {
+        setHRInNode(clonedNode, hrSeries[ptIdx]);
+      }
+
+      replicatedNodes.push(clonedNode);
+    }
+
+    cursorTimeMs = lapTimeMs;
+    if (hrSeries && hrSeries.length > 0) {
+      prevLapEndHr = hrSeries[hrSeries.length - 1];
+    }
+    const tailCount = Math.min(80, Math.max(15, Math.floor(segCount * 0.05)));
+    let tailTime = 0;
+    let tailDist = 0;
+    for (let k = segCount - tailCount; k < segCount; k++) {
+      tailTime += finalSegDurations[k];
+      tailDist += segDists[k];
+    }
+    if (tailDist > 0) {
+      const rawTailPace = tailTime / tailDist;
+      prevLapEndPaceMsPerM = Math.max(
+        targetPaceMsPerM * 0.85,
+        Math.min(targetPaceMsPerM * 1.15, rawTailPace)
+      );
+    }
+  }
+
+  // Replace trkseg contents in <trk> with replicated trackpoints
+  let replaced = false;
+  function replaceTrackPointsInTrk(nodes) {
+    if (!Array.isArray(nodes) || replaced) return;
+    for (const node of nodes) {
+      if (!node || typeof node !== "object") continue;
+      if (node.trkseg && !replaced) {
+        const nonTrkpt = node.trkseg.filter((child) => !child || !child.trkpt);
+        node.trkseg = [...nonTrkpt, ...replicatedNodes];
+        replaced = true;
+        return;
+      }
+      for (const key of Object.keys(node)) {
+        if (key !== ":@" && Array.isArray(node[key])) {
+          replaceTrackPointsInTrk(node[key]);
+        }
+      }
+    }
+  }
+  replaceTrackPointsInTrk(gpx);
+
+  if (!replaced) {
+    throw new Error("Could not find <trkseg> in GPX file.");
+  }
+
+  const builder = new XMLBuilder({
+    preserveOrder: true,
+    ignoreAttributes: false,
+    format: false
+  });
+
+  const output = builder.build(gpx);
+  const totalDurationSeconds = (cursorTimeMs - points[0].originalTime) / 1000;
+  const totalDistanceKm = lapDistanceKm * normalizedLaps.length;
+
+  return {
+    xml: output,
+    summary: {
+      originalLapPoints: points.length,
+      replicatedTrackPoints: replicatedNodes.length,
+      lapDistanceKm: Number(lapDistanceKm.toFixed(2)),
+      totalDistanceKm: Number(totalDistanceKm.toFixed(2)),
+      lapsCount: normalizedLaps.length,
+      newDuration: formatDuration(totalDurationSeconds)
+    }
+  };
+}
+
 function adjustGPX(adjustmentSeconds, inputFile = DEFAULT_INPUT_FILE, customOutputFile = null) {
   if (!fs.existsSync(inputFile)) {
     console.error(`File not found: ${inputFile}`);
@@ -543,5 +815,6 @@ if (require.main === module) {
 
 module.exports = {
   adjustGPXFromXML,
-  phdGPXFromXML
+  phdGPXFromXML,
+  replicateLapGPXFromXML
 };
