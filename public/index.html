@@ -679,6 +679,38 @@
               </div>
             </div>
 
+            <!-- HR Zones & Pace Zones Breakdown -->
+            <div id="an-zones-panel"
+              class="hidden bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-4 space-y-4 shadow-sm dark:shadow-none">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <svg class="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.102m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                    </svg>
+                    <span>Heart Rate Zones</span>
+                  </h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Based on % of Max HR. Adjust Max HR if needed.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <label for="an-max-hr-input" class="text-xs font-medium text-slate-700 dark:text-slate-300">Max HR:</label>
+                  <input id="an-max-hr-input" type="number" min="120" max="220" value="190"
+                    class="w-20 px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
+                  <span class="text-xs text-slate-500 dark:text-slate-400">bpm</span>
+                </div>
+              </div>
+              <div id="an-hr-zones" class="grid grid-cols-1 sm:grid-cols-5 gap-3"></div>
+              <div class="pt-2 border-t border-slate-200 dark:border-ptborder">
+                <h4 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-3">
+                  <svg class="w-5 h-5 text-sky-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  <span>Pace Zones</span>
+                </h4>
+                <div id="an-pace-zones" class="grid grid-cols-1 sm:grid-cols-5 gap-3"></div>
+              </div>
+            </div>
+
             <!-- Splits Breakdown Table -->
             <div
               class="bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl overflow-hidden shadow-sm dark:shadow-none">
