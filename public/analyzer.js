@@ -422,6 +422,200 @@
   }
 
   // =========================================================================
+  // HR & PACE ZONE CALCULATIONS
+  // =========================================================================
+  // Standard 5-zone HR model (% of Max HR)
+  const HR_ZONES = [
+    { id: 1, name: 'Z1 Recovery', minPct: 50, maxPct: 60, color: '#38bdf8', label: 'Recovery' },
+    { id: 2, name: 'Z2 Aerobic', minPct: 60, maxPct: 70, color: '#22c55e', label: 'Aerobic' },
+    { id: 3, name: 'Z3 Tempo', minPct: 70, maxPct: 80, color: '#eab308', label: 'Tempo' },
+    { id: 4, name: 'Z4 Threshold', minPct: 80, maxPct: 90, color: '#f97316', label: 'Threshold' },
+    { id: 5, name: 'Z5 Maximum', minPct: 90, maxPct: 100, color: '#ef4444', label: 'Maximum' }
+  ];
+
+  // Pace zones based on avg pace (for running)
+  function getPaceZones(avgPaceSecPerKm) {
+    if (!avgPaceSecPerKm || avgPaceSecPerKm <= 0) return [];
+    const base = avgPaceSecPerKm;
+    return [
+      { id: 1, name: 'Easy', min: base * 1.25, max: base * 1.15, color: '#22c55e', label: 'Easy' },       // >115% avg
+      { id: 2, name: 'Aerobic', min: base * 1.15, max: base * 1.05, color: '#38bdf8', label: 'Aerobic' }, // 105-115%
+      { id: 3, name: 'Tempo', min: base * 1.05, max: base * 0.95, color: '#eab308', label: 'Tempo' },     // 95-105%
+      { id: 4, name: 'Threshold', min: base * 0.95, max: base * 0.85, color: '#f97316', label: 'Threshold' }, // 85-95%
+      { id: 5, name: 'VO2max', min: base * 0.85, max: 0, color: '#ef4444', label: 'VO₂max' }             // <85%
+    ];
+  }
+
+  function calculateHRZoneDistribution(activity, maxHr) {
+    const pts = activity.points;
+    if (!pts || pts.length < 2 || !activity.hasHeartRate) return null;
+
+    let totalMovingSec = 0;
+    const zoneSecs = HR_ZONES.map(() => 0);
+
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const curr = pts[i];
+
+      if (curr.hr === null) continue;
+
+      const segMovingSec = curr.segMovingSec || 0;
+      if (segMovingSec <= 0) continue;
+
+      totalMovingSec += segMovingSec;
+      const pct = (curr.hr / maxHr) * 100;
+
+      for (let z = 0; z < HR_ZONES.length; z++) {
+        const zone = HR_ZONES[z];
+        if (pct >= zone.minPct && pct <= zone.maxPct) {
+          zoneSecs[z] += segMovingSec;
+          break;
+        }
+        if (z === HR_ZONES.length - 1 && pct > zone.maxPct) {
+          zoneSecs[z] += segMovingSec; // Z5 catches all >90%
+        }
+      }
+    }
+
+    if (totalMovingSec === 0) return null;
+
+    return {
+      totalMovingSec,
+      zones: HR_ZONES.map((zone, idx) => ({
+        ...zone,
+        seconds: zoneSecs[idx],
+        pct: totalMovingSec > 0 ? ((zoneSecs[idx] / totalMovingSec) * 100).toFixed(1) : '0.0'
+      }))
+    };
+  }
+
+  function calculatePaceZoneDistribution(activity, avgPaceSecPerKm) {
+    const pts = activity.points;
+    if (!pts || pts.length < 2 || !activity.hasTimestamps) return null;
+
+    const paceZones = getPaceZones(avgPaceSecPerKm);
+    if (paceZones.length === 0) return null;
+
+    let totalMovingSec = 0;
+    const zoneSecs = paceZones.map(() => 0);
+
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const curr = pts[i];
+
+      const segMovingSec = curr.segMovingSec || 0;
+      if (segMovingSec <= 0) continue;
+
+      if (curr.speedMps <= 0.8) continue; // Only moving segments
+
+      totalMovingSec += segMovingSec;
+      const paceSec = curr.speedMps > 0 ? (1000 / curr.speedMps) : 0;
+      if (paceSec <= 0) continue;
+
+      for (let z = 0; z < paceZones.length; z++) {
+        const zone = paceZones[z];
+        const minPace = zone.max || Infinity;
+        const maxPace = zone.min;
+        if (paceSec >= minPace && paceSec <= maxPace) {
+          zoneSecs[z] += segMovingSec;
+          break;
+        }
+        if (z === paceZones.length - 1 && paceSec < minPace) {
+          zoneSecs[z] += segMovingSec; // VO2max catches all faster
+        }
+      }
+    }
+
+    if (totalMovingSec === 0) return null;
+
+    return {
+      totalMovingSec,
+      zones: paceZones.map((zone, idx) => ({
+        ...zone,
+        seconds: zoneSecs[idx],
+        pct: totalMovingSec > 0 ? ((zoneSecs[idx] / totalMovingSec) * 100).toFixed(1) : '0.0',
+        paceRange: zone.max > 0
+          ? `${formatPace(zone.min)} – ${formatPace(zone.max)}/km`
+          : `${formatPace(zone.min)}+/km`
+      }))
+    };
+  }
+
+  function renderZonesPanel(activity) {
+    const zonesPanel = document.getElementById('an-zones-panel');
+    if (!zonesPanel) return;
+
+    if (!activity.hasHeartRate && !activity.hasTimestamps) {
+      zonesPanel.classList.add('hidden');
+      return;
+    }
+
+    zonesPanel.classList.remove('hidden');
+
+    // Get Max HR from input (or activity maxHr)
+    const maxHrInput = document.getElementById('an-max-hr-input');
+    const maxHr = maxHrInput ? Math.max(120, Math.min(220, parseInt(maxHrInput.value) || 190)) : 190;
+
+    const activeDuration = state.useMovingTime ? activity.totalMovingSec : activity.totalElapsedSec;
+    const distKm = activity.totalDist2D / 1000;
+    const avgPaceSec = (activity.hasTimestamps && distKm > 0) ? (activeDuration / distKm) : 0;
+
+    // HR Zones
+    const hrContainer = document.getElementById('an-hr-zones');
+    if (hrContainer && activity.hasHeartRate) {
+      const hrDist = calculateHRZoneDistribution(activity, maxHr);
+      if (hrDist) {
+        hrContainer.innerHTML = hrDist.zones.map((z) => `
+          <div class="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-ptborder rounded-xl p-3 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700 dark:text-slate-300">${z.label}</span>
+              <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400">${z.pct}%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-700" style="width: ${z.pct}%; background: ${z.color}"></div>
+            </div>
+            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+              ${formatDuration(z.seconds)} / ${hrDist.totalMovingSec ? formatDuration(hrDist.totalMovingSec) : '--:--'}
+            </div>
+            <div class="text-[10px] text-slate-400 dark:text-slate-500">${Math.round((z.minPct * maxHr) / 100)}–${Math.round((z.maxPct * maxHr) / 100)} bpm</div>
+          </div>
+        `).join('');
+      } else {
+        hrContainer.innerHTML = '<div class="col-span-5 text-center text-xs text-slate-400 py-4">No HR data available</div>';
+      }
+    } else if (hrContainer) {
+      hrContainer.innerHTML = '<div class="col-span-5 text-center text-xs text-slate-400 py-4">No HR telemetry in this GPX</div>';
+    }
+
+    // Pace Zones
+    const paceContainer = document.getElementById('an-pace-zones');
+    if (paceContainer && activity.hasTimestamps) {
+      const paceDist = calculatePaceZoneDistribution(activity, avgPaceSec);
+      if (paceDist) {
+        paceContainer.innerHTML = paceDist.zones.map((z) => `
+          <div class="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-ptborder rounded-xl p-3 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700 dark:text-slate-300">${z.label}</span>
+              <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400">${z.pct}%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-700" style="width: ${z.pct}%; background: ${z.color}"></div>
+            </div>
+            <div class="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+              ${formatDuration(z.seconds)} / ${paceDist.totalMovingSec ? formatDuration(paceDist.totalMovingSec) : '--:--'}
+            </div>
+            <div class="text-[10px] text-slate-400 dark:text-slate-500">${z.paceRange}</div>
+          </div>
+        `).join('');
+      } else {
+        paceContainer.innerHTML = '<div class="col-span-5 text-center text-xs text-slate-400 py-4">No pace data available</div>';
+      }
+    } else if (paceContainer) {
+      paceContainer.innerHTML = '<div class="col-span-5 text-center text-xs text-slate-400 py-4">No timing data in this GPX</div>';
+    }
+  }
+
+  // =========================================================================
   // DASHBOARD RENDERING
   // =========================================================================
   function renderDashboard() {
@@ -498,6 +692,7 @@
     renderSplitsTable(splits, activity);
     drawTelemetryChart(activity);
     drawRouteCanvas(activity, splits);
+    renderZonesPanel(activity);
   }
 
   function renderSplitsTable(splits, activity) {
@@ -1490,6 +1685,14 @@
       state.highlightedSplitIdx = null;
       document.getElementById('an-map-clear')?.classList.add('hidden');
       renderDashboard();
+    });
+
+    // Max HR input - re-render zones when changed
+    document.getElementById('an-max-hr-input')?.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value);
+      if (val >= 120 && val <= 220) {
+        renderZonesPanel(state.activities[state.activeIndex]);
+      }
     });
 
     document.getElementById('an-map-color')?.addEventListener('click', (e) => {
