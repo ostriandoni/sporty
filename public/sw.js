@@ -1,5 +1,16 @@
-const CACHE_NAME = 'gpx-fixer-pwa-v2';
-const ASSETS = ['/', '/index.html', '/app.js', '/analyzer.js', '/manifest.json'];
+const CACHE_NAME = 'powergpx-pwa-v3';
+const ASSETS = [
+  '/',
+  '/index.html',
+  '/app.js',
+  '/analyzer.js',
+  '/manifest.json',
+  '/favicon.svg',
+  '/favicon-16.png',
+  '/favicon-32.png',
+  '/apple-touch-icon.png',
+  '/og-image.png'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

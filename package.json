@@ -13,6 +13,7 @@
   "dependencies": {
     "@garmin/fitsdk": "^21.223.0",
     "@supabase/supabase-js": "^2.45.4",
+    "canvas": "^3.2.3",
     "fast-xml-parser": "^5.12.1",
     "fit-file-parser": "^6.2.10",
     "formidable": "^3.5.2"
