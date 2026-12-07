@@ -296,6 +296,23 @@
               </span>
             </div>
           </button>
+
+          <button type="button" data-open-tool="gpx-to-fit"
+            class="tool-card bg-white dark:bg-ptcard hover:bg-slate-50 dark:hover:bg-slate-900/90 border border-slate-200 dark:border-ptborder hover:border-sky-500/60 dark:hover:border-sky-500/60 rounded-2xl p-5 flex items-center gap-4 text-left shadow-sm dark:shadow-none transition group cursor-pointer">
+            <div
+              class="w-12 h-12 shrink-0 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-2xl group-hover:scale-105 transition">
+              📁
+            </div>
+            <div class="min-w-0">
+              <h3
+                class="font-bold text-base text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition truncate">
+                GPX to FIT Converter</h3>
+              <span
+                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                GPX → FIT
+              </span>
+            </div>
+          </button>
         </div>
       </section>
 
@@ -1047,6 +1064,89 @@
             <button type="submit"
               class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 font-semibold text-sm text-white transition cursor-pointer">
               Apply Changes
+            </button>
+          </form>
+        </div>
+
+        <!-- PANEL 7: GPX TO FIT CONVERTER -->
+        <div id="panel-gpx-to-fit"
+          class="tool-panel hidden bg-white dark:bg-ptcard border border-slate-200 dark:border-ptborder rounded-2xl p-6 space-y-5 shadow-sm dark:shadow-none">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white">GPX to FIT Converter</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Convert a GPX running file to FIT format compatible with Amazfit, Garmin, Coros, and other devices.
+              Preserves GPS track, heart rate, elevation, and timestamps.
+            </p>
+          </div>
+
+          <form id="form-gpx-to-fit" class="space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">GPX File
+                  (.gpx)</label>
+                <input id="gf-gpx-file" type="file" accept=".gpx,application/gpx+xml,text/xml" required
+                  class="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:font-semibold hover:file:bg-sky-500 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-1.5" />
+                <p id="gf-gpx-meta" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5"></p>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Activity Type</label>
+                <select id="gf-activity-type" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500">
+                  <option value="running">Running</option>
+                  <option value="cycling">Cycling</option>
+                  <option value="walking">Walking</option>
+                  <option value="hiking">Hiking</option>
+                  <option value="swimming">Swimming</option>
+                  <option value="other">Other</option>
+                </select>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Defaults to GPX <code>&lt;type&gt;</code> tag or 'running'</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Device Name (Creator)</label>
+                <select id="gf-device-name" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500">
+                  <option value="Amazfit Bip 5">Amazfit Bip 5</option>
+                  <option value="Amazfit GTR 4">Amazfit GTR 4</option>
+                  <option value="Amazfit T-Rex 3">Amazfit T-Rex 3</option>
+                  <option value="Garmin Forerunner 255">Garmin Forerunner 255</option>
+                  <option value="Garmin Forerunner 965">Garmin Forerunner 965</option>
+                  <option value="Garmin Fenix 7">Garmin Fenix 7</option>
+                  <option value="Coros Pace 3">Coros Pace 3</option>
+                  <option value="Coros Apex 2">Coros Apex 2</option>
+                  <option value="Apple Watch">Apple Watch</option>
+                  <option value="Strava">Strava</option>
+                  <option value="GPX Run Analyzer">GPX Run Analyzer</option>
+                  <option value="">Custom...</option>
+                </select>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Defaults to GPX <code>creator</code> attribute or 'Amazfit Bip 5'</p>
+              </div>
+              <div id="gf-custom-device-container" class="hidden">
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Custom Device Name</label>
+                <input id="gf-custom-device" type="text" placeholder="Enter custom device name"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
+              </div>
+            </div>
+
+            <div class="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-ptborder rounded-xl p-4 space-y-3">
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <svg class="w-4 h-4 text-violet-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Conversion Info</span>
+              </h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">The converter will:</p>
+              <ul class="text-[11px] text-slate-500 dark:text-slate-400 list-disc list-inside space-y-1">
+                <li>Parse GPX trackpoints with lat/lon, time, heart rate (ns3:hr, gpxtpx:hr), and elevation</li>
+                <li>Generate FIT records with position (semicircles), timestamp (FIT epoch 1989-12-31), distance, speed, altitude, heart rate</li>
+                <li>Create File ID, Device Info, Session, Lap, Activity, and Record messages</li>
+                <li>Calculate total distance, moving time, elevation gain/loss, avg/max HR, avg/max speed</li>
+              </ul>
+            </div>
+
+            <button type="submit"
+              class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 font-semibold text-sm text-white transition cursor-pointer">
+              Convert to FIT
             </button>
           </form>
         </div>

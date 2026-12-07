@@ -11,8 +11,10 @@
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
+    "@garmin/fitsdk": "^21.223.0",
     "@supabase/supabase-js": "^2.45.4",
-    "fast-xml-parser": "^5.11.1",
+    "fast-xml-parser": "^5.12.1",
+    "fit-file-parser": "^6.2.10",
     "formidable": "^3.5.2"
   }
 }
