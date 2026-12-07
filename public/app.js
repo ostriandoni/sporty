@@ -84,9 +84,10 @@
     repBtnApplyFirst: document.getElementById('rep-btn-apply-first'),
     repBtnNegativeSplit: document.getElementById('rep-btn-negative-split'),
     formBasicEditor: document.getElementById('form-basic-editor'),
-    beGpxFile: document.getElementById('be-gpx-file'),
-    beGpxMeta: document.getElementById('be-gpx-meta'),
+    beFile: document.getElementById('be-file'),
+    beFileMeta: document.getElementById('be-file-meta'),
     beTotalDistance: document.getElementById('be-total-distance'),
+    beDistanceHint: document.getElementById('be-distance-hint'),
     beName: document.getElementById('be-name'),
     beType: document.getElementById('be-type'),
     beTrimPreset: document.getElementById('be-trim-preset'),
@@ -97,6 +98,14 @@
     beBtnLoadOriginal: document.getElementById('be-btn-load-original'),
     beBtnResetAll: document.getElementById('be-btn-reset-all'),
     beBtnAutoName: document.getElementById('be-btn-auto-name'),
+    // FIT timestamp editing elements
+    beFitTimestampSection: document.getElementById('be-fit-timestamp-section'),
+    beFitCurrentStart: document.getElementById('be-fit-current-start'),
+    beFitNewStart: document.getElementById('be-fit-new-start'),
+    // GPX-only sections
+    beGpxTagsSection: document.getElementById('be-gpx-tags-section'),
+    beTrimSection: document.getElementById('be-trim-section'),
+    beCreatorSection: document.getElementById('be-creator-section'),
 
     // GPX to FIT Converter
     formGpxToFit: document.getElementById('form-gpx-to-fit'),
@@ -740,7 +749,7 @@
     });
 
     // Basic Editor events
-    let beOriginalValues = { name: '', type: '', creator: '', totalDistanceKm: 0 };
+    let beOriginalValues = { name: '', type: '', creator: '', totalDistanceKm: 0, isFit: false };
 
     async function inspectBasicEditorGPX(file) {
       if (!file) return null;
@@ -791,37 +800,125 @@
       };
     }
 
-    els.beGpxFile?.addEventListener('change', async () => {
-      const file = els.beGpxFile.files?.[0];
+    async function inspectBasicEditorFIT(file) {
+      if (!file) return null;
+      const arrayBuffer = await file.arrayBuffer();
+
+      // Parse FIT file using a simple approach
+      // We'll use the server API to get the info since browser can't easily parse FIT
+      const formData = new FormData();
+      formData.append('gpx', file);
+
+      const res = await fetch('/api/basic-editor', {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!res.ok) {
+        throw new Error('Failed to inspect FIT file');
+      }
+
+      const data = await res.json();
+      if (!data.ok || !data.fitInfo) {
+        throw new Error('Invalid FIT file response');
+      }
+
+      return {
+        name: file.name,
+        sizeKb: (file.size / 1024).toFixed(1),
+        totalDistanceKm: 0, // FIT files don't have distance in same way
+        originalName: '',
+        originalType: '',
+        originalCreator: '',
+        isFit: true,
+        fitInfo: data.fitInfo
+      };
+    }
+
+    els.beFile?.addEventListener('change', async () => {
+      const file = els.beFile.files?.[0];
       if (!file) {
-        els.beGpxMeta.textContent = '';
+        els.beFileMeta.textContent = '';
         els.beTotalDistance.value = '';
-        beOriginalValues = { name: '', type: '', creator: '', totalDistanceKm: 0 };
+        beOriginalValues = { name: '', type: '', creator: '', totalDistanceKm: 0, isFit: false };
+        // Show GPX sections, hide FIT section
+        els.beGpxTagsSection?.classList.remove('hidden');
+        els.beTrimSection?.classList.remove('hidden');
+        els.beCreatorSection?.classList.remove('hidden');
+        els.beFitTimestampSection?.classList.add('hidden');
+        els.beDistanceHint.textContent = 'Upload a GPX to see total distance';
         return;
       }
-      try {
-        const info = await inspectBasicEditorGPX(file);
-        beOriginalValues = {
-          name: info.originalName,
-          type: info.originalType,
-          creator: info.originalCreator,
-          totalDistanceKm: info.totalDistanceKm
-        };
-        els.beGpxMeta.textContent = `${info.name} (${info.sizeKb} KB) • ${info.timeCount} time points`;
-        els.beTotalDistance.value = info.totalDistanceKm.toFixed(2) + ' km';
 
-        // Update trim preset max values (disable presets > total distance)
-        const totalKm = info.totalDistanceKm;
-        Array.from(els.beTrimPreset.options).forEach((opt, idx) => {
-          if (idx === 0) return;
-          const val = parseFloat(opt.value);
-          opt.disabled = val >= totalKm;
-          if (val >= totalKm) opt.textContent += ` (max: ${totalKm.toFixed(2)} km)`;
-        });
-        els.beTrimCustom.max = totalKm.toFixed(2);
-        els.beTrimCustom.placeholder = `e.g., ${Math.min(10, totalKm - 0.01).toFixed(2)}`;
-      } catch {
-        els.beGpxMeta.textContent = file.name;
+      const isFit = file.name.toLowerCase().endsWith('.fit');
+
+      if (isFit) {
+        // Handle FIT file
+        try {
+          const info = await inspectBasicEditorFIT(file);
+          beOriginalValues = {
+            name: '',
+            type: '',
+            creator: '',
+            totalDistanceKm: 0,
+            isFit: true
+          };
+
+          // Show FIT timestamp section, hide GPX sections
+          els.beGpxTagsSection?.classList.add('hidden');
+          els.beTrimSection?.classList.add('hidden');
+          els.beCreatorSection?.classList.add('hidden');
+          els.beFitTimestampSection?.classList.remove('hidden');
+          els.beDistanceHint.textContent = 'FIT file detected — timestamp editing available';
+
+          if (info.fitInfo?.earliestTimestamp) {
+            const date = new Date(info.fitInfo.earliestTimestamp);
+            els.beFitCurrentStart.value = date.toLocaleString();
+            // Set default new start to current detected time (user can change)
+            const localISO = date.toISOString().slice(0, 16);
+            els.beFitNewStart.value = localISO;
+          }
+
+          els.beFileMeta.textContent = `${info.name} (${info.sizeKb} KB) • FIT activity`;
+        } catch (err) {
+          els.beFileMeta.textContent = `${file.name} (error: ${err.message})`;
+          showToast('Failed to inspect FIT file: ' + err.message, 'error');
+        }
+      } else {
+        // Handle GPX file (existing logic)
+        try {
+          const info = await inspectBasicEditorGPX(file);
+          beOriginalValues = {
+            name: info.originalName,
+            type: info.originalType,
+            creator: info.originalCreator,
+            totalDistanceKm: info.totalDistanceKm,
+            isFit: false
+          };
+
+          // Show GPX sections, hide FIT section
+          els.beGpxTagsSection?.classList.remove('hidden');
+          els.beTrimSection?.classList.remove('hidden');
+          els.beCreatorSection?.classList.remove('hidden');
+          els.beFitTimestampSection?.classList.add('hidden');
+          els.beDistanceHint.textContent = 'Upload a GPX to see total distance';
+
+          els.beFileMeta.textContent = `${info.name} (${info.sizeKb} KB) • ${info.timeCount} time points`;
+          els.beTotalDistance.value = info.totalDistanceKm.toFixed(2) + ' km';
+
+          // Update trim preset max values (disable presets > total distance)
+          const totalKm = info.totalDistanceKm;
+          Array.from(els.beTrimPreset.options).forEach((opt, idx) => {
+            if (idx === 0) return;
+            const val = parseFloat(opt.value);
+            opt.disabled = val >= totalKm;
+            if (val >= totalKm) opt.textContent += ` (max: ${totalKm.toFixed(2)} km)`;
+          });
+          els.beTrimCustom.max = totalKm.toFixed(2);
+          els.beTrimCustom.placeholder = `e.g., ${Math.min(10, totalKm - 0.01).toFixed(2)}`;
+        } catch {
+          els.beFileMeta.textContent = file.name;
+        }
       }
     });
 
@@ -880,8 +977,9 @@
     });
 
     els.beBtnAutoName?.addEventListener('click', () => {
-      const file = els.beGpxFile.files?.[0];
+      const file = els.beFile.files?.[0];
       if (!file) return showToast('Upload a GPX file first.', 'error');
+      if (file.name.toLowerCase().endsWith('.fit')) return showToast('Auto-name only available for GPX files.', 'error');
       const now = new Date();
       const dateStr = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
       const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }).replace(':', '.');
@@ -892,37 +990,85 @@
 
     els.formBasicEditor?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const file = els.beGpxFile.files?.[0];
-      if (!file) return showToast('Please select a GPX file first.', 'error');
+      const file = els.beFile.files?.[0];
+      if (!file) return showToast('Please select a GPX or FIT file first.', 'error');
 
-      // Validate trim distance
-      const trimCustom = parseFloat(els.beTrimCustom.value);
-      const trimPreset = parseFloat(els.beTrimPreset.value);
-      const trimDistance = trimCustom || trimPreset;
-      const maxDistance = beOriginalValues.totalDistanceKm;
+      const isFit = file.name.toLowerCase().endsWith('.fit');
 
-      if (trimDistance && trimDistance >= maxDistance) {
-        return showToast(`Trim distance (${trimDistance} km) cannot exceed total distance (${maxDistance.toFixed(2)} km).`, 'error');
-      }
+      if (isFit) {
+        // Handle FIT file - timestamp editing
+        const fitNewStartTime = els.beFitNewStart.value;
+        if (!fitNewStartTime) {
+          return showToast('Please select a new start time for the FIT activity.', 'error');
+        }
 
-      const name = els.beName.value.trim();
-      const type = els.beType.value.trim();
-      const creator = els.beCreatorCustom.value.trim() || els.beCreatorSelect.value.trim();
+        try {
+          showToast('Editing FIT timestamps...', 'info');
+          const fd = new FormData();
+          fd.append('gpx', file);
+          fd.append('fitNewStartTime', fitNewStartTime);
 
-      try {
-        showToast('Applying Basic Editor changes...', 'info');
-        const fd = new FormData();
-        fd.append('gpx', file);
-        if (name) fd.append('name', name);
-        if (type) fd.append('type', type);
-        if (creator) fd.append('creator', creator);
-        if (trimDistance) fd.append('trimDistanceKm', String(trimDistance));
+          const res = await fetch('/api/basic-editor', {
+            method: 'POST',
+            body: fd
+          });
 
-        const data = await postFormData('/api/basic-editor', fd);
-        showResult(data.filename, data.summary, data.xml);
-        showToast('Basic Editor completed.', 'success');
-      } catch (err) {
-        showToast(err.message, 'error');
+          if (!res.ok) {
+            const errData = await res.json();
+            throw new Error(errData.error || `Edit failed (${res.status})`);
+          }
+
+          // Handle binary FIT file response
+          const blob = await res.blob();
+          const fitName = file.name.replace(/\.fit$/i, '_edited.fit');
+
+          // Create download
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fitName;
+          a.click();
+          URL.revokeObjectURL(url);
+
+          // Show result box
+          const summary = { message: 'FIT timestamps edited successfully', originalFile: file.name, outputFile: fitName, newStartTime: fitNewStartTime };
+          showResult(fitName, summary, ''); // Empty XML since it's binary FIT
+
+          showToast('FIT timestamp editing completed.', 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      } else {
+        // Handle GPX file (existing logic)
+        // Validate trim distance
+        const trimCustom = parseFloat(els.beTrimCustom.value);
+        const trimPreset = parseFloat(els.beTrimPreset.value);
+        const trimDistance = trimCustom || trimPreset;
+        const maxDistance = beOriginalValues.totalDistanceKm;
+
+        if (trimDistance && trimDistance >= maxDistance) {
+          return showToast(`Trim distance (${trimDistance} km) cannot exceed total distance (${maxDistance.toFixed(2)} km).`, 'error');
+        }
+
+        const name = els.beName.value.trim();
+        const type = els.beType.value.trim();
+        const creator = els.beCreatorCustom.value.trim() || els.beCreatorSelect.value.trim();
+
+        try {
+          showToast('Applying Basic Editor changes...', 'info');
+          const fd = new FormData();
+          fd.append('gpx', file);
+          if (name) fd.append('name', name);
+          if (type) fd.append('type', type);
+          if (creator) fd.append('creator', creator);
+          if (trimDistance) fd.append('trimDistanceKm', String(trimDistance));
+
+          const data = await postFormData('/api/basic-editor', fd);
+          showResult(data.filename, data.summary, data.xml);
+          showToast('Basic Editor completed.', 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
       }
     });
 

@@ -4,9 +4,48 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0284c7" />
-  <title>PowerGPX by @ostriandoni</title>
+  <meta name="theme-color" content="#0284c7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
+
+  <!-- SEO Meta Tags -->
+  <title>PowerGPX — GPX Toolkit for Runners (Time Adjust, Stitcher, Analyzer, Replicator, GPX→FIT)</title>
+  <meta name="title" content="PowerGPX — GPX Toolkit for Runners" />
+  <meta name="description" content="Free online GPX editor for runners. Time adjust, GPX stitcher, run analyzer, lap replicator, basic editor, GPX to FIT converter. No upload needed — runs in browser." />
+  <meta name="keywords" content="GPX, running, GPX editor, GPX stitcher, GPX analyzer, lap replicator, GPX to FIT, FIT converter, running tools, activity tracker" />
+  <meta name="author" content="@ostriandoni" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://powergpx.ostriandoni.com/" />
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://powergpx.ostriandoni.com/" />
+  <meta property="og:title" content="PowerGPX — GPX Toolkit for Runners" />
+  <meta property="og:description" content="Free online GPX editor for runners. Time adjust, GPX stitcher, run analyzer, lap replicator, basic editor, GPX to FIT converter. Works offline as PWA." />
+  <meta property="og:image" content="https://powergpx.ostriandoni.com/og-image.png" />
+  <meta property="og:site_name" content="PowerGPX" />
+  <meta property="og:locale" content="en_US" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:url" content="https://powergpx.ostriandoni.com/" />
+  <meta name="twitter:title" content="PowerGPX — GPX Toolkit for Runners" />
+  <meta name="twitter:description" content="Free online GPX editor for runners. Time adjust, GPX stitcher, run analyzer, lap replicator, basic editor, GPX to FIT converter." />
+  <meta name="twitter:image" content="https://powergpx.ostriandoni.com/og-image.png" />
+  <meta name="twitter:creator" content="@ostriandoni" />
+
+  <!-- Favicon & App Icons -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.json" />
+
+  <!-- Preconnect for external resources -->
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="dns-prefetch" href="https://yavgggmvbkvkguhhnfch.supabase.co" />
+
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
@@ -22,6 +61,37 @@
         }
       }
     };
+  </script>
+
+  <!-- JSON-LD Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "PowerGPX",
+    "url": "https://powergpx.ostriandoni.com/",
+    "description": "Free online GPX editor and toolkit for runners. Features: time adjust, GPX stitcher, run analyzer, lap replicator, basic editor, GPX to FIT converter.",
+    "applicationCategory": "SportsApplication",
+    "operatingSystem": "Web Browser (PWA)",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "@ostriandoni"
+    },
+    "featureList": [
+      "Time Adjust (pace/time adjustment per km)",
+      "Pace x Heart Rate x Distance mapping",
+      "GPX Stitcher (merge two GPX files with HR anomaly protection)",
+      "Run Analyzer (client-side, moving/elapsed time, splits, maps, telemetry)",
+      "Lap Replicator (replicate single lap N times with natural transitions)",
+      "Basic Editor (edit name, type, creator, trim distance, FIT timestamp editing)",
+      "GPX to FIT Converter (binary FIT output for Amazfit/Garmin/Coros)"
+    ]
+  }
   </script>
 </head>
 
@@ -919,26 +989,178 @@
           <div>
             <h2 class="text-xl font-bold text-slate-900 dark:text-white">Basic Editor</h2>
             <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              Edit GPX metadata tags, trim distance, and update creator attribute.
+              Edit GPX/FIT metadata tags, trim distance (GPX), update creator attribute, and shift activity timestamps (FIT).
             </p>
           </div>
 
           <form id="form-basic-editor" class="space-y-5">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">GPX File
-                  (.gpx)</label>
-                <input id="be-gpx-file" type="file" accept=".gpx,application/gpx+xml,text/xml" required
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Activity File
+                  (.gpx, .fit)</label>
+                <input id="be-file" type="file" accept=".gpx,.fit,application/gpx+xml,text/xml,application/octet-stream" required
                   class="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:font-semibold hover:file:bg-sky-500 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-1.5" />
-                <p id="be-gpx-meta" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5"></p>
+                <p id="be-file-meta" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5"></p>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Total Distance (auto-detected)</label>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Total Distance (GPX only, auto-detected)</label>
                 <input id="be-total-distance" type="text" readonly
                   class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100" />
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Upload a GPX to see total distance</p>
+                <p id="be-distance-hint" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Upload a GPX to see total distance</p>
               </div>
             </div>
+
+            <!-- FIT Timestamp Editor (shown only for .fit files) -->
+            <div id="be-fit-timestamp-section" class="hidden bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-xl p-4 space-y-4">
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>FIT Timestamp Editor</span>
+              </h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Shift the entire activity to a new date/time. All timestamps (records, laps, session) will be shifted by the same amount. Pace, HR, distance, calories, cadence, stride, etc. are preserved.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Current Activity Start (detected)</label>
+                  <input id="be-fit-current-start" type="text" readonly
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">New Activity Start <span class="text-rose-500">*</span></label>
+                  <input id="be-fit-new-start" type="datetime-local"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Timezone: Input is treated as local time. The shift is calculated from the detected UTC start time.</p>
+            </div>
+
+            <!-- Name & Type Tags (GPX only) -->
+            <div id="be-gpx-tags-section">
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <svg class="w-4 h-4 text-fuchsia-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+                <span>Track Name &amp; Type (GPX only)</span>
+              </h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Defaults: <code class="text-sky-600 dark:text-sky-300">Morning Run</code> / <code class="text-sky-600 dark:text-sky-300">running</code>. Leave empty to keep original.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"><name> Tag</label>
+                  <input id="be-name" type="text" placeholder="Morning Run"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"><type> Tag</label>
+                  <select id="be-type" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500">
+                    <option value="">-- Keep Original --</option>
+                    <option value="running">running</option>
+                    <option value="cycling">cycling</option>
+                    <option value="walking">walking</option>
+                    <option value="hiking">hiking</option>
+                    <option value="swimming">swimming</option>
+                    <option value="other">other</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Trim Distance (GPX only) -->
+            <div id="be-trim-section" class="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-ptborder rounded-xl p-4 space-y-4">
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+                <span>Trim Distance (GPX only)</span>
+              </h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Trim the GPX to a specific distance. Cannot exceed total distance.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Preset Distances</label>
+                  <select id="be-trim-preset" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500">
+                    <option value="">-- Select Preset --</option>
+                    <option value="1">1.00 km</option>
+                    <option value="2">2.00 km</option>
+                    <option value="3">3.00 km</option>
+                    <option value="5">5.00 km</option>
+                    <option value="10">10.00 km</option>
+                    <option value="21.0975">Half Marathon (21.10 km)</option>
+                    <option value="42.195">Marathon (42.20 km)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Custom Distance (km)</label>
+                  <input id="be-trim-custom" type="number" step="0.01" min="0.01" placeholder="e.g., 10.00"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
+                </div>
+              </div>
+              <p id="be-trim-hint" class="text-[11px] text-slate-500 dark:text-slate-400 hidden">Enter a distance less than total distance</p>
+            </div>
+
+            <!-- Creator Attribute (GPX only) -->
+            <div id="be-creator-section" class="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-ptborder rounded-xl p-4 space-y-4">
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+                <span>Creator Attribute (GPX only)</span>
+              </h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Default: <code class="text-sky-600 dark:text-sky-300">Amazfit Bip 5</code>. Leave empty to keep original.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Select or Type Creator</label>
+                  <select id="be-creator-select" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500">
+                    <option value="">-- Keep Original --</option>
+                    <option value="Amazfit Bip 5">Amazfit Bip 5</option>
+                    <option value="Amazfit GTR 4">Amazfit GTR 4</option>
+                    <option value="Amazfit T-Rex 3">Amazfit T-Rex 3</option>
+                    <option value="Garmin Forerunner 255">Garmin Forerunner 255</option>
+                    <option value="Garmin Forerunner 965">Garmin Forerunner 965</option>
+                    <option value="Garmin Fenix 7">Garmin Fenix 7</option>
+                    <option value="Coros Pace 3">Coros Pace 3</option>
+                    <option value="Coros Apex 2">Coros Apex 2</option>
+                    <option value="Apple Watch">Apple Watch</option>
+                    <option value="Strava">Strava</option>
+                    <option value="GPX Run Analyzer">GPX Run Analyzer</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Custom Creator</label>
+                  <input id="be-creator-custom" type="text" placeholder="Custom device/app name"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-sky-500" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-ptborder rounded-xl p-4 space-y-3">
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <svg class="w-4 h-4 text-sky-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.102m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                </svg>
+                <span>Quick Actions</span>
+              </h3>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button id="be-btn-load-original" type="button"
+                  class="px-3 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-sm font-medium cursor-pointer transition">
+                  Load Original Values
+                </button>
+                <button id="be-btn-reset-all" type="button"
+                  class="px-3 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-600 text-sm font-medium cursor-pointer transition">
+                  Reset All Fields
+                </button>
+                <button id="be-btn-auto-name" type="button"
+                  class="px-3 py-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 border border-sky-300 dark:border-sky-600 text-sm font-medium cursor-pointer transition">
+                  Auto-Name from Date
+                </button>
+              </div>
+            </div>
+
+            <button type="submit"
+              class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 font-semibold text-sm text-white transition cursor-pointer">
+              Apply Changes
+            </button>
+          </form>
+        </div>
 
             <!-- Name & Type Tags -->
             <div class="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-ptborder rounded-xl p-4 space-y-4">
