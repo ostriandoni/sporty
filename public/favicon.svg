@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0ea5e9"/>
+      <stop offset="100%" style="stop-color:#0284c7"/>
+    </linearGradient>
+    <linearGradient id="bolt" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#ffffff"/>
+      <stop offset="100%" style="stop-color:#e0f2fe"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded background -->
+  <rect width="32" height="32" rx="6" fill="url(#bg)"/>
+  <!-- Lightning bolt (GPX/Power symbol) -->
+  <path d="M16 4 L16 14 L10 14 L14 22 L16 18 L22 18 L18 10 Z" fill="url(#bolt)" stroke="#0284c7" stroke-width="1"/>
+  <!-- Small GPS dot indicator -->
+  <circle cx="24" cy="8" r="3" fill="#22c55e" stroke="#fff" stroke-width="1"/>
+</svg>

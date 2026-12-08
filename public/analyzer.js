@@ -99,6 +99,13 @@
       ? nameEl.textContent.trim()
       : fileName.replace(/\.gpx$/i, '');
 
+    // Extract activity type and creator
+    const typeEl = xmlDoc.querySelector('trk > type');
+    const activityType = typeEl && typeEl.textContent.trim() ? typeEl.textContent.trim() : 'running';
+
+    const gpxEl = xmlDoc.querySelector('gpx');
+    const creator = gpxEl && gpxEl.getAttribute('creator') ? gpxEl.getAttribute('creator') : '';
+
     const trkpts = Array.from(xmlDoc.querySelectorAll('trkpt'));
     if (trkpts.length < 2) {
       const rtepts = Array.from(xmlDoc.querySelectorAll('rtept'));
@@ -239,11 +246,23 @@
       cumMovingSec = cumElapsedSec;
     }
 
+    // Find the last valid timestamp for finish time
+    let endTimeMs = null;
+    for (let i = points.length - 1; i >= 0; i--) {
+      if (points[i].timeMs !== null) {
+        endTimeMs = points[i].timeMs;
+        break;
+      }
+    }
+
     return {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       name: activityName,
       fileName,
       startTimeMs: points[0].timeMs,
+      endTimeMs,
+      type: activityType,
+      creator,
       points,
       totalDist2D: cumDist2D,
       totalDist3D: cumDist3D,
@@ -418,6 +437,20 @@
       }).format(new Date(ms));
     } catch {
       return new Date(ms).toUTCString();
+    }
+  }
+
+  function formatTimeOfDay(ms) {
+    if (!ms) return '--:--';
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).format(new Date(ms));
+    } catch {
+      const d = new Date(ms);
+      return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
     }
   }
 
@@ -644,6 +677,26 @@
     document.getElementById('an-meta-date').textContent = formatDateEN(activity.startTimeMs);
     document.getElementById('an-meta-points').textContent = `• ${activity.points.length.toLocaleString()} trackpoints`;
 
+    // Activity type badge
+    const typeEl = document.getElementById('an-meta-type');
+    if (typeEl) {
+      const typeLabel = activity.type ? activity.type.charAt(0).toUpperCase() + activity.type.slice(1) : 'Running';
+      typeEl.textContent = typeLabel;
+      typeEl.classList.remove('hidden');
+    }
+
+    // Creator badge
+    const creatorEl = document.getElementById('an-meta-creator');
+    if (creatorEl) {
+      if (activity.creator) {
+        creatorEl.textContent = activity.creator;
+        creatorEl.classList.remove('hidden');
+      } else {
+        creatorEl.textContent = '';
+        creatorEl.classList.add('hidden');
+      }
+    }
+
     const splits = calculateSplits(activity, state.splitStepMeters, state.useMovingTime);
     const kmSplits = state.splitStepMeters === 1000
       ? splits
@@ -663,6 +716,17 @@
     document.getElementById('an-kpi-time-sub').textContent = state.useMovingTime
       ? `Elapsed: ${formatDuration(activity.totalElapsedSec)}`
       : `Moving: ${formatDuration(activity.totalMovingSec)}`;
+
+    // Finish time
+    const finishEl = document.getElementById('an-kpi-time-finish');
+    if (finishEl) {
+      if (activity.hasTimestamps && activity.endTimeMs) {
+        finishEl.innerHTML = `<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><span>Finish: ${formatTimeOfDay(activity.endTimeMs)}</span>`;
+        finishEl.classList.remove('hidden');
+      } else {
+        finishEl.innerHTML = `<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><span>Finish: --:--</span>`;
+      }
+    }
 
     document.getElementById('an-kpi-pace').innerHTML = `${formatPace(avgPaceSec)} <span class="text-sm font-semibold text-slate-400">/km</span>`;
     document.getElementById('an-kpi-speed').textContent = `${avgSpeedKmh.toFixed(1)} km/h`;

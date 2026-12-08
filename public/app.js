@@ -50,7 +50,8 @@
       merge: document.getElementById('panel-merge'),
       analyzer: document.getElementById('panel-analyzer'),
       replicator: document.getElementById('panel-replicator'),
-      'basic-editor': document.getElementById('panel-basic-editor')
+      'basic-editor': document.getElementById('panel-basic-editor'),
+      'gpx-to-fit': document.getElementById('panel-gpx-to-fit')
     },
     formAdjust: document.getElementById('form-adjust'),
     adjustFile: document.getElementById('adjust-file'),
@@ -83,9 +84,10 @@
     repBtnApplyFirst: document.getElementById('rep-btn-apply-first'),
     repBtnNegativeSplit: document.getElementById('rep-btn-negative-split'),
     formBasicEditor: document.getElementById('form-basic-editor'),
-    beGpxFile: document.getElementById('be-gpx-file'),
-    beGpxMeta: document.getElementById('be-gpx-meta'),
+    beFile: document.getElementById('be-file'),
+    beFileMeta: document.getElementById('be-file-meta'),
     beTotalDistance: document.getElementById('be-total-distance'),
+    beDistanceHint: document.getElementById('be-distance-hint'),
     beName: document.getElementById('be-name'),
     beType: document.getElementById('be-type'),
     beTrimPreset: document.getElementById('be-trim-preset'),
@@ -96,6 +98,21 @@
     beBtnLoadOriginal: document.getElementById('be-btn-load-original'),
     beBtnResetAll: document.getElementById('be-btn-reset-all'),
     beBtnAutoName: document.getElementById('be-btn-auto-name'),
+    beTimestampSection: document.getElementById('be-timestamp-section') || document.getElementById('be-fit-timestamp-section'),
+    beCurrentStart: document.getElementById('be-current-start') || document.getElementById('be-fit-current-start'),
+    beNewStart: document.getElementById('be-new-start') || document.getElementById('be-fit-new-start'),
+    beTagsSection: document.getElementById('be-tags-section') || document.getElementById('be-gpx-tags-section'),
+    beTrimSection: document.getElementById('be-trim-section'),
+    beCreatorSection: document.getElementById('be-creator-section'),
+
+    // GPX to FIT Converter
+    formGpxToFit: document.getElementById('form-gpx-to-fit'),
+    gfGpxFile: document.getElementById('gf-gpx-file'),
+    gfGpxMeta: document.getElementById('gf-gpx-meta'),
+    gfActivityType: document.getElementById('gf-activity-type'),
+    gfDeviceName: document.getElementById('gf-device-name'),
+    gfCustomDeviceContainer: document.getElementById('gf-custom-device-container'),
+    gfCustomDevice: document.getElementById('gf-custom-device'),
     resultBox: document.getElementById('result-box'),
     resultFilename: document.getElementById('result-filename'),
     resultSummary: document.getElementById('result-summary'),
@@ -192,16 +209,43 @@
       merge: 'TOOL: GPX STITCHER (2 GPX)',
       analyzer: 'TOOL: RUN ANALYZER',
       replicator: 'TOOL: LAP REPLICATOR',
-      'basic-editor': 'TOOL: BASIC EDITOR'
+      'basic-editor': 'TOOL: BASIC EDITOR',
+      'gpx-to-fit': 'TOOL: GPX TO FIT CONVERTER'
     };
     els.workspaceBadge.textContent = labels[toolName] || toolName.toUpperCase();
 
-    Object.entries(els.panels).forEach(([key, panel]) => {
-      panel.classList.toggle('hidden', key !== toolName);
+    // AGGRESSIVE panel hiding - use inline styles with !important to override any CSS
+    document.querySelectorAll('.tool-panel').forEach((panel) => {
+      panel.style.setProperty('display', 'none', 'important');
+      panel.classList.add('hidden');
     });
+    // Show only the selected panel
+    const panelIdMap = {
+      'adjust': 'panel-adjust',
+      'phd': 'panel-phd',
+      'merge': 'panel-merge',
+      'analyzer': 'panel-analyzer',
+      'replicator': 'panel-replicator',
+      'basic-editor': 'panel-basic-editor',
+      'gpx-to-fit': 'panel-gpx-to-fit'
+    };
+    const activePanel = document.getElementById(panelIdMap[toolName] || 'panel-' + toolName);
+    if (activePanel) {
+      activePanel.style.removeProperty('display');
+      activePanel.classList.remove('hidden');
+    }
 
     window.dispatchEvent(new CustomEvent('powergpx:tool-opened', { detail: { toolName } }));
   }
+
+  // Ensure all panels are hidden on initial load
+  function initPanels() {
+    document.querySelectorAll('.tool-panel').forEach((panel) => {
+      panel.style.setProperty('display', 'none', 'important');
+      panel.classList.add('hidden');
+    });
+  }
+  initPanels();
 
   async function inspectGPXFile(file) {
     if (!file) return null;
@@ -254,10 +298,19 @@
     }
   }
 
-  function showResult(filename, summaryObj, xmlContent) {
-    state.lastDownload = { filename, xmlContent };
+  function showResult(filename, summaryObj, xmlContent, binaryBlob = null) {
+    state.lastDownload = { filename, xmlContent, binaryBlob };
     els.resultFilename.textContent = `Output file: ${filename}`;
     els.resultSummary.textContent = JSON.stringify(summaryObj, null, 2);
+
+    const isFitOutput = filename.toLowerCase().endsWith('.fit');
+    els.btnDownloadResult.textContent = isFitOutput ? 'Download (.fit)' : 'Download (.gpx)';
+
+    const btnAnalyze = document.getElementById('btn-analyze-result');
+    if (btnAnalyze) {
+      btnAnalyze.classList.toggle('hidden', isFitOutput || !xmlContent);
+    }
+
     els.resultBox.classList.remove('hidden');
     els.resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -272,6 +325,42 @@
       throw new Error(data.error || `Request failed (${res.status})`);
     }
     return data;
+  }
+
+  function applyDetectedMetadataToForm(info) {
+    // 1. Auto-fill Activity Name
+    if (els.beName) {
+      els.beName.value = info.originalName || '';
+    }
+
+    // 2. Auto-fill Activity Type (cocokkan dengan opsi dropdown)
+    if (els.beType) {
+      const normalizedType = (info.originalType || '').toLowerCase().trim();
+      const typeMatch = Array.from(els.beType.options).find(
+        (opt) => opt.value.toLowerCase() === normalizedType
+      );
+      els.beType.value = typeMatch ? typeMatch.value : '';
+    }
+
+    // 3. Auto-fill Creator / Device Name (pilih di dropdown jika ada, atau isi ke Custom jika tidak ada)
+    if (els.beCreatorSelect && els.beCreatorCustom) {
+      const detectedCreator = (info.originalCreator || '').trim();
+      if (!detectedCreator) {
+        els.beCreatorSelect.value = '';
+        els.beCreatorCustom.value = '';
+      } else {
+        const creatorMatch = Array.from(els.beCreatorSelect.options).find(
+          (opt) => opt.value.toLowerCase() === detectedCreator.toLowerCase()
+        );
+        if (creatorMatch) {
+          els.beCreatorSelect.value = creatorMatch.value;
+          els.beCreatorCustom.value = creatorMatch.value;
+        } else {
+          els.beCreatorSelect.value = '';
+          els.beCreatorCustom.value = detectedCreator;
+        }
+      }
+    }
   }
 
   function bindEvents() {
@@ -495,7 +584,9 @@
     // Download result
     els.btnDownloadResult.addEventListener('click', () => {
       if (!state.lastDownload) return;
-      const blob = new Blob([state.lastDownload.xmlContent], { type: 'application/gpx+xml' });
+      const blob =
+        state.lastDownload.binaryBlob ||
+        new Blob([state.lastDownload.xmlContent], { type: 'application/gpx+xml' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -729,7 +820,32 @@
     });
 
     // Basic Editor events
-    let beOriginalValues = { name: '', type: '', creator: '', totalDistanceKm: 0 };
+    let beOriginalValues = { name: '', type: '', creator: '', totalDistanceKm: 0, startTime: null, isFit: false };
+
+    function updateTrimOptions(totalKm) {
+      Array.from(els.beTrimPreset.options).forEach((opt, idx) => {
+        if (idx === 0) return;
+        const val = parseFloat(opt.value);
+        // Bersihkan label lama jika pernah ditambah "(max: ...)"
+        opt.textContent = opt.textContent.replace(/\s*\(max:.*?\)/, '');
+        opt.disabled = totalKm > 0 && val >= totalKm;
+        if (totalKm > 0 && val >= totalKm) {
+          opt.textContent += ` (max: ${totalKm.toFixed(2)} km)`;
+        }
+      });
+      if (totalKm > 0) {
+        els.beTrimCustom.max = totalKm.toFixed(2);
+        els.beTrimCustom.placeholder = `e.g., ${Math.min(10, Math.max(0.01, totalKm - 0.01)).toFixed(2)}`;
+      }
+    }
+
+    function toLocalDatetimeInputValue(dateInput) {
+      if (!dateInput) return '';
+      const d = new Date(dateInput);
+      if (Number.isNaN(d.getTime())) return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
 
     async function inspectBasicEditorGPX(file) {
       if (!file) return null;
@@ -739,7 +855,6 @@
         .map((m) => m[1].trim())
         .filter((t) => !Number.isNaN(Date.parse(t)));
 
-      // Extract distance from trkpt elements
       const parser = new DOMParser();
       const xmlDoc = parser.parseFromString(text, 'application/xml');
       const trkpts = Array.from(xmlDoc.querySelectorAll('trkpt'));
@@ -762,7 +877,6 @@
         }
       }
 
-      // Extract original name and type
       const nameEl = xmlDoc.querySelector('trk > name') || xmlDoc.querySelector('metadata > name');
       const typeEl = xmlDoc.querySelector('trk > type');
       const creatorAttr = xmlDoc.querySelector('gpx')?.getAttribute('creator');
@@ -780,37 +894,92 @@
       };
     }
 
-    els.beGpxFile?.addEventListener('change', async () => {
-      const file = els.beGpxFile.files?.[0];
+    async function inspectBasicEditorFIT(file) {
+      if (!file) return null;
+      const formData = new FormData();
+      formData.append('gpx', file);
+      formData.append('inspectOnly', 'true');
+
+      const res = await fetch('/api/basic-editor', {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!res.ok) {
+        throw new Error('Failed to inspect FIT file');
+      }
+
+      const data = await res.json();
+      if (!data.ok || !data.fitInfo) {
+        throw new Error(data.error || 'Invalid FIT file response');
+      }
+
+      return {
+        name: file.name,
+        sizeKb: (file.size / 1024).toFixed(1),
+        totalDistanceKm: Number(data.fitInfo.totalDistanceKm || 0),
+        originalName: data.fitInfo.name || '',
+        originalType: data.fitInfo.sport || '',
+        originalCreator: data.fitInfo.creator || '',
+        startTime: data.fitInfo.earliestTimestamp || null,
+        isFit: true,
+        fitInfo: data.fitInfo
+      };
+    }
+
+    els.beFile?.addEventListener('change', async () => {
+      const file = els.beFile.files?.[0];
       if (!file) {
-        els.beGpxMeta.textContent = '';
-        els.beTotalDistance.value = '';
-        beOriginalValues = { name: '', type: '', creator: '', totalDistanceKm: 0 };
+        if (els.beFileMeta) els.beFileMeta.textContent = '';
+        if (els.beTotalDistance) els.beTotalDistance.value = '';
+        if (els.beCurrentStart) els.beCurrentStart.value = '';
+        if (els.beNewStart) els.beNewStart.value = '';
+        beOriginalValues = { name: '', type: '', creator: '', totalDistanceKm: 0, startTime: null, isFit: false };
+        applyDetectedMetadataToForm(beOriginalValues);
+        if (els.beDistanceHint) els.beDistanceHint.textContent = 'Upload a GPX or FIT file to see total distance';
         return;
       }
+
+      const isFit = file.name.toLowerCase().endsWith('.fit');
+
       try {
-        const info = await inspectBasicEditorGPX(file);
+        const info = isFit ? await inspectBasicEditorFIT(file) : await inspectBasicEditorGPX(file);
         beOriginalValues = {
           name: info.originalName,
           type: info.originalType,
           creator: info.originalCreator,
-          totalDistanceKm: info.totalDistanceKm
+          totalDistanceKm: info.totalDistanceKm,
+          startTime: info.startTime,
+          isFit
         };
-        els.beGpxMeta.textContent = `${info.name} (${info.sizeKb} KB) • ${info.timeCount} time points`;
-        els.beTotalDistance.value = info.totalDistanceKm.toFixed(2) + ' km';
 
-        // Update trim preset max values (disable presets > total distance)
-        const totalKm = info.totalDistanceKm;
-        Array.from(els.beTrimPreset.options).forEach((opt, idx) => {
-          if (idx === 0) return;
-          const val = parseFloat(opt.value);
-          opt.disabled = val >= totalKm;
-          if (val >= totalKm) opt.textContent += ` (max: ${totalKm.toFixed(2)} km)`;
-        });
-        els.beTrimCustom.max = totalKm.toFixed(2);
-        els.beTrimCustom.placeholder = `e.g., ${Math.min(10, totalKm - 0.01).toFixed(2)}`;
-      } catch {
-        els.beGpxMeta.textContent = file.name;
+        applyDetectedMetadataToForm(info);
+
+        if (els.beTotalDistance) {
+          els.beTotalDistance.value = info.totalDistanceKm > 0 ? info.totalDistanceKm.toFixed(2) + ' km' : 'N/A';
+        }
+        if (els.beDistanceHint) {
+          els.beDistanceHint.textContent = isFit ? 'FIT activity distance detected' : 'GPX track distance detected';
+        }
+        updateTrimOptions(info.totalDistanceKm);
+
+        if (info.startTime) {
+          const date = new Date(info.startTime);
+          if (els.beCurrentStart) els.beCurrentStart.value = date.toLocaleString();
+          if (els.beNewStart) els.beNewStart.value = '';
+        } else {
+          if (els.beCurrentStart) els.beCurrentStart.value = 'Not detected';
+          if (els.beNewStart) els.beNewStart.value = '';
+        }
+
+        if (els.beFileMeta) {
+          els.beFileMeta.textContent = isFit
+            ? `${info.name} (${info.sizeKb} KB) • FIT activity`
+            : `${info.name} (${info.sizeKb} KB) • ${info.timeCount} time points`;
+        }
+      } catch (err) {
+        if (els.beFileMeta) els.beFileMeta.textContent = `${file.name} (error: ${err.message})`;
+        showToast(`Failed to inspect ${isFit ? 'FIT' : 'GPX'} file: ` + err.message, 'error');
       }
     });
 
@@ -825,11 +994,11 @@
     els.beTrimCustom?.addEventListener('input', () => {
       const val = parseFloat(els.beTrimCustom.value);
       const max = parseFloat(els.beTrimCustom.max) || beOriginalValues.totalDistanceKm;
-      if (val > 0 && val < max) {
+      if (val > 0 && (max <= 0 || val < max)) {
         els.beTrimHint.classList.add('hidden');
         els.beTrimCustom.classList.remove('border-rose-500');
         els.beTrimCustom.classList.add('border-slate-300');
-      } else if (val >= max) {
+      } else if (max > 0 && val >= max) {
         els.beTrimHint.classList.remove('hidden');
         els.beTrimHint.textContent = `Distance cannot exceed total (${max.toFixed(2)} km)`;
         els.beTrimCustom.classList.add('border-rose-500');
@@ -853,12 +1022,16 @@
       els.beType.value = beOriginalValues.type || 'running';
       els.beCreatorSelect.value = '';
       els.beCreatorCustom.value = beOriginalValues.creator || 'Amazfit Bip 5';
+      if (beOriginalValues.startTime) {
+        els.beNewStart.value = toLocalDatetimeInputValue(beOriginalValues.startTime);
+      }
       showToast('Original values loaded.', 'info');
     });
 
     els.beBtnResetAll?.addEventListener('click', () => {
       els.beName.value = '';
       els.beType.value = '';
+      els.beNewStart.value = '';
       els.beTrimPreset.value = '';
       els.beTrimCustom.value = '';
       els.beTrimHint.classList.add('hidden');
@@ -869,11 +1042,10 @@
     });
 
     els.beBtnAutoName?.addEventListener('click', () => {
-      const file = els.beGpxFile.files?.[0];
-      if (!file) return showToast('Upload a GPX file first.', 'error');
-      const now = new Date();
-      const dateStr = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }).replace(':', '.');
+      const file = els.beFile.files?.[0];
+      if (!file) return showToast('Upload a GPX or FIT file first.', 'error');
+      const refDate = beOriginalValues.startTime ? new Date(beOriginalValues.startTime) : new Date();
+      const dateStr = refDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
       els.beName.value = `${dateStr} Run`;
       els.beType.value = 'running';
       showToast('Auto-generated name applied.', 'success');
@@ -881,35 +1053,221 @@
 
     els.formBasicEditor?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const file = els.beGpxFile.files?.[0];
-      if (!file) return showToast('Please select a GPX file first.', 'error');
+      const file = els.beFile.files?.[0];
+      if (!file) return showToast('Please select a GPX or FIT file first.', 'error');
 
-      // Validate trim distance
+      const isFit = file.name.toLowerCase().endsWith('.fit');
       const trimCustom = parseFloat(els.beTrimCustom.value);
       const trimPreset = parseFloat(els.beTrimPreset.value);
       const trimDistance = trimCustom || trimPreset;
       const maxDistance = beOriginalValues.totalDistanceKm;
 
-      if (trimDistance && trimDistance >= maxDistance) {
+      if (trimDistance && maxDistance > 0 && trimDistance >= maxDistance) {
         return showToast(`Trim distance (${trimDistance} km) cannot exceed total distance (${maxDistance.toFixed(2)} km).`, 'error');
       }
 
       const name = els.beName.value.trim();
       const type = els.beType.value.trim();
       const creator = els.beCreatorCustom.value.trim() || els.beCreatorSelect.value.trim();
+      const newStartTime = els.beNewStart.value;
 
       try {
-        showToast('Applying Basic Editor changes...', 'info');
+        showToast(`Applying Basic Editor changes to ${isFit ? 'FIT' : 'GPX'}...`, 'info');
         const fd = new FormData();
         fd.append('gpx', file);
         if (name) fd.append('name', name);
         if (type) fd.append('type', type);
         if (creator) fd.append('creator', creator);
         if (trimDistance) fd.append('trimDistanceKm', String(trimDistance));
+        if (newStartTime) {
+          fd.append('newStartTime', newStartTime);
+          fd.append('fitNewStartTime', newStartTime); // backward-compatible dengan backend lama
+        }
 
-        const data = await postFormData('/api/basic-editor', fd);
-        showResult(data.filename, data.summary, data.xml);
-        showToast('Basic Editor completed.', 'success');
+        if (isFit) {
+          const res = await fetch('/api/basic-editor', {
+            method: 'POST',
+            body: fd
+          });
+
+          if (!res.ok) {
+            const errData = await res.json();
+            throw new Error(errData.error || `Edit failed (${res.status})`);
+          }
+
+          const blob = await res.blob();
+          const fitName = file.name.replace(/\.fit$/i, '_edited.fit');
+
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fitName;
+          a.click();
+          URL.revokeObjectURL(url);
+
+          const summary = {
+            message: 'FIT file edited successfully',
+            originalFile: file.name,
+            outputFile: fitName,
+            appliedChanges: {
+              ...(name && { name }),
+              ...(type && { type }),
+              ...(creator && { creator }),
+              ...(trimDistance && { trimDistanceKm: trimDistance }),
+              ...(newStartTime && { newStartTime })
+            }
+          };
+          showResult(fitName, summary, '', blob);
+          showToast('FIT Basic Editor completed.', 'success');
+        } else {
+          const data = await postFormData('/api/basic-editor', fd);
+          showResult(data.filename, data.summary, data.xml);
+          showToast('GPX Basic Editor completed.', 'success');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // GPX to FIT Converter events
+    els.gfDeviceName?.addEventListener('change', () => {
+      const val = els.gfDeviceName.value;
+      if (val === '') {
+        els.gfCustomDeviceContainer.classList.remove('hidden');
+        els.gfCustomDevice.focus();
+      } else {
+        els.gfCustomDeviceContainer.classList.add('hidden');
+      }
+    });
+
+    els.gfGpxFile?.addEventListener('change', async () => {
+      const file = els.gfGpxFile.files?.[0];
+      if (!file) {
+        els.gfGpxMeta.textContent = '';
+        return;
+      }
+      try {
+        const text = await file.text();
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(text, 'application/xml');
+        const trkpts = Array.from(xmlDoc.querySelectorAll('trkpt'));
+        let totalDist = 0;
+        let prevLat = null, prevLon = null;
+        let hrSum = 0, hrCount = 0;
+        let timeCount = 0;
+
+        for (const pt of trkpts) {
+          const lat = parseFloat(pt.getAttribute('lat'));
+          const lon = parseFloat(pt.getAttribute('lon'));
+          if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+            if (prevLat !== null) {
+              const R = 6371000;
+              const toRad = (d) => (d * Math.PI) / 180;
+              const dLat = toRad(lat - prevLat);
+              const dLon = toRad(lon - prevLon);
+              const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(prevLat)) * Math.cos(toRad(lat)) * Math.sin(dLon / 2) ** 2;
+              totalDist += R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+            }
+            prevLat = lat;
+            prevLon = lon;
+          }
+          const timeEl = pt.querySelector('time');
+          if (timeEl) {
+            timeCount++;
+          }
+          const desc = pt.getElementsByTagName('*');
+          for (let i = 0; i < desc.length; i++) {
+            const ln = (desc[i].localName || desc[i].nodeName).toLowerCase();
+            if (ln === 'hr' || ln.endsWith(':hr') || ln === 'heartrate') {
+              const hrVal = parseFloat(desc[i].textContent.trim());
+              if (!Number.isNaN(hrVal) && hrVal > 25 && hrVal < 245) {
+                hrSum += hrVal;
+                hrCount++;
+              }
+            }
+          }
+        }
+
+        const distKm = totalDist / 1000;
+        const avgHr = hrCount > 0 ? Math.round(hrSum / hrCount) : 0;
+
+        // Try to extract type from GPX
+        const typeEl = xmlDoc.querySelector('trk > type');
+        const gpxType = typeEl?.textContent?.trim() || 'running';
+        if (gpxType && ['running', 'cycling', 'walking', 'hiking', 'swimming', 'other'].includes(gpxType)) {
+          els.gfActivityType.value = gpxType;
+        }
+
+        // Try to extract creator from GPX
+        const creatorAttr = xmlDoc.querySelector('gpx')?.getAttribute('creator');
+        if (creatorAttr) {
+          // Check if it matches one of our options
+          const optionExists = Array.from(els.gfDeviceName.options).some(opt => opt.value === creatorAttr);
+          if (optionExists) {
+            els.gfDeviceName.value = creatorAttr;
+            els.gfCustomDeviceContainer.classList.add('hidden');
+          } else {
+            els.gfDeviceName.value = '';
+            els.gfCustomDeviceContainer.classList.remove('hidden');
+            els.gfCustomDevice.value = creatorAttr;
+          }
+        }
+
+        els.gfGpxMeta.textContent = `${file.name} • ${distKm.toFixed(2)} km • ${trkpts.length} pts • ${timeCount} time pts • Avg HR: ${avgHr || 'N/A'} bpm`;
+      } catch {
+        els.gfGpxMeta.textContent = file.name;
+      }
+    });
+
+    els.formGpxToFit?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = els.gfGpxFile.files?.[0];
+      if (!file) return showToast('Please select a GPX file first.', 'error');
+
+      const activityType = els.gfActivityType.value;
+      let deviceName = els.gfDeviceName.value;
+      if (!deviceName) {
+        deviceName = els.gfCustomDevice.value.trim();
+      }
+
+      try {
+        showToast('Converting GPX to FIT...', 'info');
+
+        // Read GPX as text first for "Analyze Result" functionality
+        const gpxXml = await file.text();
+
+        const fd = new FormData();
+        fd.append('gpx', file);
+        if (activityType) fd.append('activityType', activityType);
+        if (deviceName) fd.append('deviceName', deviceName);
+
+        const res = await fetch('/api/gpx-to-fit', {
+          method: 'POST',
+          body: fd
+        });
+
+        if (!res.ok) {
+          const errData = await res.json();
+          throw new Error(errData.error || `Conversion failed (${res.status})`);
+        }
+
+        // Handle binary FIT file response
+        const blob = await res.blob();
+        const fitName = file.name.replace(/\.gpx$/i, '.fit');
+
+        // Create download
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fitName;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        // Show result box - use original GPX XML for "Analyze Result"
+        const summary = { message: 'FIT file generated successfully', originalFile: file.name, outputFile: fitName };
+        showResult(fitName, summary, gpxXml, blob);
+
+        showToast('GPX to FIT conversion completed.', 'success');
       } catch (err) {
         showToast(err.message, 'error');
       }
