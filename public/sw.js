@@ -1,4 +1,4 @@
-const CACHE_NAME = 'powergpx-pwa-v3';
+const CACHE_NAME = 'powergpx-pwa-v7';
 const ASSETS = [
   '/',
   '/index.html',

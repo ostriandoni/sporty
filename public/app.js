@@ -216,12 +216,38 @@
     };
     els.workspaceBadge.textContent = labels[toolName] || toolName.toUpperCase();
 
-    Object.entries(els.panels).forEach(([key, panel]) => {
-      panel.classList.toggle('hidden', key !== toolName);
+    // AGGRESSIVE panel hiding - use inline styles with !important to override any CSS
+    document.querySelectorAll('.tool-panel').forEach((panel) => {
+      panel.style.setProperty('display', 'none', 'important');
+      panel.classList.add('hidden');
     });
+    // Show only the selected panel
+    const panelIdMap = {
+      'adjust': 'panel-adjust',
+      'phd': 'panel-phd',
+      'merge': 'panel-merge',
+      'analyzer': 'panel-analyzer',
+      'replicator': 'panel-replicator',
+      'basic-editor': 'panel-basic-editor',
+      'gpx-to-fit': 'panel-gpx-to-fit'
+    };
+    const activePanel = document.getElementById(panelIdMap[toolName] || 'panel-' + toolName);
+    if (activePanel) {
+      activePanel.style.removeProperty('display');
+      activePanel.classList.remove('hidden');
+    }
 
     window.dispatchEvent(new CustomEvent('powergpx:tool-opened', { detail: { toolName } }));
   }
+
+  // Ensure all panels are hidden on initial load
+  function initPanels() {
+    document.querySelectorAll('.tool-panel').forEach((panel) => {
+      panel.style.setProperty('display', 'none', 'important');
+      panel.classList.add('hidden');
+    });
+  }
+  initPanels();
 
   async function inspectGPXFile(file) {
     if (!file) return null;
