@@ -1,21 +1,7 @@
 const fs = require('fs');
 const { IncomingForm } = require('formidable');
 const { XMLParser, XMLBuilder } = require('fast-xml-parser');
-const { readFitMessages } = require('fit-file-parser');
-const { Encoder } = require('@garmin/fitsdk');
-
-const FIT_EPOCH_MS = Date.UTC(1989, 11, 31, 0, 0, 0);
-
-function toFitTimestamp(date) {
-  if (!(date instanceof Date) || isNaN(date.getTime())) {
-    throw new TypeError('FIT timestamp requires a valid Date');
-  }
-  return Math.floor((date.getTime() - FIT_EPOCH_MS) / 1000);
-}
-
-function fromFitTimestamp(fitTime) {
-  return new Date(fitTime * 1000 + FIT_EPOCH_MS);
-}
+const { Decoder, Stream, Encoder } = require('@garmin/fitsdk');
 
 function haversine(lat1, lon1, lat2, lon2) {
   const R = 6371000;
@@ -42,25 +28,33 @@ function mapSportToFitEnum(sportStr) {
   return s in map ? map[s] : 0;
 }
 
-function mapFitEnumToSport(enumVal) {
-  const map = {
-    1: 'running',
-    2: 'cycling',
-    11: 'walking',
-    17: 'hiking',
-    5: 'swimming',
-    0: 'other'
-  };
-  return map[enumVal] || '';
+function normalizeSportString(sportVal) {
+  if (sportVal === undefined || sportVal === null) return '';
+  if (typeof sportVal === 'number') {
+    const numMap = {
+      1: 'running',
+      2: 'cycling',
+      11: 'walking',
+      17: 'hiking',
+      5: 'swimming',
+      0: 'other'
+    };
+    return numMap[sportVal] || 'other';
+  }
+  const s = String(sportVal).toLowerCase().trim();
+  if (['running', 'cycling', 'walking', 'hiking', 'swimming', 'other'].includes(s)) {
+    return s;
+  }
+  return 'other';
 }
 
 function semicirclesToDeg(sc) {
   return sc * (180 / 2147483648);
 }
 
-function degToSemicircles(deg) {
-  return Math.round(deg * (2147483648 / 180));
-}
+// ============================================================================
+// GPX PARSER & EDITOR
+// ============================================================================
 
 function parseTrackPointsFromXML(xml) {
   const parser = new XMLParser({
@@ -74,14 +68,11 @@ function parseTrackPointsFromXML(xml) {
 
   function findTrackPoints(nodes) {
     if (!Array.isArray(nodes)) return;
-
     for (const node of nodes) {
       if (!node || typeof node !== 'object') continue;
-
       if (node.trkpt) {
         trackPoints.push(node);
       }
-
       for (const key of Object.keys(node)) {
         if (key !== ':@' && Array.isArray(node[key])) {
           findTrackPoints(node[key]);
@@ -177,7 +168,6 @@ function editGPXFromXML(xml, options) {
     }
     shiftAllTimes(gpx);
 
-    // Update cached times in points array for accurate trim interpolation
     for (const pt of points) {
       pt.originalTime += deltaMs;
     }
@@ -222,7 +212,7 @@ function editGPXFromXML(xml, options) {
     updateNameType(gpx);
   }
 
-  // 3. Edit creator attribute (only on root <gpx> element)
+  // 3. Edit creator attribute on root <gpx>
   if (options.creator !== undefined) {
     for (const node of gpx) {
       if (node && typeof node === 'object' && node.gpx) {
@@ -337,388 +327,332 @@ function editGPXFromXML(xml, options) {
   };
 }
 
-/**
- * Decode raw FIT fields into a plain JS object mapped by FIT SDK field names
- */
-function decodeFitMessageToObject(msg) {
-  const mesgNum = msg.globalMessageNumber;
-  const fields = msg.fields || [];
-  const obj = { mesgNum };
+// ============================================================================
+// FIT DECODER & EDITOR (Using @garmin/fitsdk Decoder for exact endianness & scale)
+// ============================================================================
 
-  for (const field of fields) {
-    const fieldNum = field.fieldNumber;
-    if (!field.bytes) continue;
+function decodeFitWithSdk(fitBuffer) {
+  const stream = Stream.fromBuffer(fitBuffer);
+  const decoder = new Decoder(stream);
 
-    const buf = Buffer.from(
-      field.bytes.buffer,
-      field.bytes.byteOffset,
-      field.bytes.byteLength
-    );
-    let value = null;
-
-    if (field.baseType === 134 || field.baseType === 140 || field.baseType === 6) {
-      value = buf.readUInt32LE(0);
-    } else if (field.baseType === 133) {
-      value = buf.readInt32LE(0);
-    } else if (field.baseType === 132 || field.baseType === 4) {
-      value = buf.readUInt16LE(0);
-    } else if (field.baseType === 131 || field.baseType === 3) {
-      value = buf.readInt16LE(0);
-    } else if (field.baseType === 136) {
-      value = buf.readFloatLE(0);
-    } else if (field.baseType === 7) {
-      value = buf.toString('utf-8').replace(/\0+$/, '');
-    } else if (field.baseType === 0 || field.baseType === 2) {
-      value = buf[0];
-    } else if (field.baseType === 1) {
-      value = buf.readInt8(0);
-    } else {
-      value = buf;
-    }
-
-    const fieldName = getFitFieldName(mesgNum, fieldNum);
-    if (fieldName && value !== null) {
-      obj[fieldName] = value;
-    }
+  if (!decoder.isFIT()) {
+    throw new Error('File bukan format FIT yang valid.');
   }
 
-  return obj;
+  const { messages, errors } = decoder.read({
+    convertDateTimesToDates: true,
+    convertTypesToStrings: false,
+    applyScaleAndOffset: true,
+    expandSubFields: true,
+    expandComponents: true,
+    includeUnknownData: false,
+    mergeHeartRates: true
+  });
+
+  if (errors && errors.length > 0 && (!messages || Object.keys(messages).length === 0)) {
+    throw new Error(`FIT decode error: ${errors[0].message || errors[0]}`);
+  }
+
+  return messages;
 }
 
-/**
- * Inspect FIT file metadata for Basic Editor UI
- */
 function inspectFITFile(fitBuffer) {
-  const fitResult = readFitMessages(fitBuffer);
-  let earliestRecordTime = null;
-  let maxRecordDistanceM = 0;
-  let sessionDistanceM = null;
-  let sportName = '';
-  let sportEnum = null;
-  let creatorName = '';
+  const messages = decodeFitWithSdk(fitBuffer);
 
-  for (const msg of fitResult.messages) {
-    const decoded = decodeFitMessageToObject(msg);
+  const records = messages.recordMesgs || [];
+  const sessions = messages.sessionMesgs || [];
+  const sports = messages.sportMesgs || [];
+  const fileIds = messages.fileIdMesgs || [];
+  const deviceInfos = messages.deviceInfoMesgs || [];
 
-    if (decoded.mesgNum === 20) {
-      // RECORD
-      if (decoded.timestamp && decoded.timestamp !== 0xffffffff) {
-        const ms = fromFitTimestamp(decoded.timestamp).getTime();
-        if (earliestRecordTime === null || ms < earliestRecordTime) {
-          earliestRecordTime = ms;
-        }
+  let earliestDate = null;
+  let maxRecordDistM = 0;
+
+  for (const r of records) {
+    if (r.timestamp instanceof Date && !isNaN(r.timestamp.getTime())) {
+      if (!earliestDate || r.timestamp < earliestDate) {
+        earliestDate = r.timestamp;
       }
-      if (typeof decoded.distance === 'number' && decoded.distance !== 0xffffffff) {
-        // FIT distance is scaled by 100 (cm -> m)
-        const distM = decoded.distance / 100;
-        if (distM > maxRecordDistanceM) {
-          maxRecordDistanceM = distM;
-        }
-      }
-    } else if (decoded.mesgNum === 18) {
-      // SESSION
-      if (
-        earliestRecordTime === null &&
-        decoded.startTime &&
-        decoded.startTime !== 0xffffffff
-      ) {
-        earliestRecordTime = fromFitTimestamp(decoded.startTime).getTime();
-      }
-      if (typeof decoded.totalDistance === 'number' && decoded.totalDistance !== 0xffffffff) {
-        sessionDistanceM = decoded.totalDistance / 100;
-      }
-      if (typeof decoded.sport === 'number') {
-        sportEnum = decoded.sport;
-      }
-    } else if (decoded.mesgNum === 12) {
-      // SPORT
-      if (decoded.name) sportName = decoded.name;
-      if (typeof decoded.sport === 'number' && sportEnum === null) {
-        sportEnum = decoded.sport;
-      }
-    } else if (decoded.mesgNum === 0 || decoded.mesgNum === 23) {
-      // FILE_ID or DEVICE_INFO
-      if (decoded.productName && !creatorName) {
-        creatorName = decoded.productName;
-      }
+    }
+    if (typeof r.distance === 'number' && Number.isFinite(r.distance) && r.distance > maxRecordDistM) {
+      maxRecordDistM = r.distance;
     }
   }
 
-  const totalDistanceM = sessionDistanceM !== null && sessionDistanceM > 0 ? sessionDistanceM : maxRecordDistanceM;
+  const session = sessions[0] || {};
+  if (!earliestDate && session.startTime instanceof Date && !isNaN(session.startTime.getTime())) {
+    earliestDate = session.startTime;
+  }
+
+  const sessionDistM =
+    typeof session.totalDistance === 'number' && Number.isFinite(session.totalDistance) && session.totalDistance > 0
+      ? session.totalDistance
+      : null;
+
+  const totalDistanceM = sessionDistM !== null ? sessionDistM : maxRecordDistM;
+
+  const sportMsg = sports[0] || {};
+  const rawSport = sportMsg.sport !== undefined ? sportMsg.sport : session.sport;
+  const detectedSport = normalizeSportString(rawSport);
+  const sportName = typeof sportMsg.name === 'string' && sportMsg.name.trim() ? sportMsg.name.trim() : '';
+
+  const creatorName =
+    (fileIds[0]?.productName && String(fileIds[0].productName).trim()) ||
+    (deviceInfos.find((d) => d.productName)?.productName &&
+      String(deviceInfos.find((d) => d.productName).productName).trim()) ||
+    '';
 
   return {
-    earliestTimestamp: earliestRecordTime ? new Date(earliestRecordTime).toISOString() : null,
-    earliestTimestampLocal: earliestRecordTime ? new Date(earliestRecordTime).toLocaleString() : null,
+    earliestTimestamp: earliestDate ? earliestDate.toISOString() : null,
+    earliestTimestampLocal: earliestDate ? earliestDate.toLocaleString() : null,
     totalDistanceKm: Number((totalDistanceM / 1000).toFixed(3)),
-    name: sportName || (sportEnum !== null ? mapFitEnumToSport(sportEnum).replace(/^\w/, (c) => c.toUpperCase()) : ''),
-    sport: sportEnum !== null ? mapFitEnumToSport(sportEnum) : '',
+    name: sportName || (detectedSport ? detectedSport.replace(/^\w/, (c) => c.toUpperCase()) : ''),
+    sport: detectedSport,
     creator: creatorName
   };
 }
 
 /**
- * Edit FIT file: shift timestamps, trim distance, update name, sport type, and creator
+ * Strip developer / undefined fields so @garmin/fitsdk Encoder writes cleanly
  */
-function editFITFile(fitBuffer, options) {
-  const result = readFitMessages(fitBuffer);
-  const supportedMesgNums = new Set([0, 12, 18, 19, 20, 21, 23, 34]);
-
-  const decodedMessages = [];
-  for (const msg of result.messages) {
-    if (supportedMesgNums.has(msg.globalMessageNumber)) {
-      decodedMessages.push(decodeFitMessageToObject(msg));
-    }
+function sanitizeMesgForEncoder(mesgNum, rawObj) {
+  const clean = { mesgNum };
+  for (const [key, val] of Object.entries(rawObj)) {
+    if (key === 'developerFields' || key === 'mesgNum') continue;
+    if (val === undefined || val === null) continue;
+    if (Array.isArray(val)) continue;
+    clean[key] = val;
   }
+  return clean;
+}
 
-  // Find reference start time (earliest RECORD timestamp or SESSION startTime)
+function editFITFile(fitBuffer, options) {
+  const messages = decodeFitWithSdk(fitBuffer);
+
+  const fileIds = (messages.fileIdMesgs || []).map((m) => sanitizeMesgForEncoder(0, m));
+  const sports = (messages.sportMesgs || []).map((m) => sanitizeMesgForEncoder(12, m));
+  const sessions = (messages.sessionMesgs || []).map((m) => sanitizeMesgForEncoder(18, m));
+  let laps = (messages.lapMesgs || []).map((m) => sanitizeMesgForEncoder(19, m));
+  let records = (messages.recordMesgs || []).map((m) => sanitizeMesgForEncoder(20, m));
+  const events = (messages.eventMesgs || []).map((m) => sanitizeMesgForEncoder(21, m));
+  const deviceInfos = (messages.deviceInfoMesgs || []).map((m) => sanitizeMesgForEncoder(23, m));
+  const activities = (messages.activityMesgs || []).map((m) => sanitizeMesgForEncoder(34, m));
+
+  // Find reference start time
   let referenceTimeMs = null;
-  for (const m of decodedMessages) {
-    if (m.mesgNum === 20 && m.timestamp && m.timestamp !== 0xffffffff) {
-      const ms = fromFitTimestamp(m.timestamp).getTime();
+  for (const r of records) {
+    if (r.timestamp instanceof Date && !isNaN(r.timestamp.getTime())) {
+      const ms = r.timestamp.getTime();
       if (referenceTimeMs === null || ms < referenceTimeMs) {
         referenceTimeMs = ms;
       }
     }
   }
-  if (referenceTimeMs === null) {
-    const sess = decodedMessages.find((m) => m.mesgNum === 18 && m.startTime && m.startTime !== 0xffffffff);
-    if (sess) {
-      referenceTimeMs = fromFitTimestamp(sess.startTime).getTime();
-    }
+  if (referenceTimeMs === null && sessions[0]?.startTime instanceof Date) {
+    referenceTimeMs = sessions[0].startTime.getTime();
   }
 
-  // 1. Compute timestamp shift delta (in seconds) if newStartTime is provided
-  let deltaSec = 0;
+  // 1. Shift timestamps if newStartTime is provided
   if (options.newStartTime) {
-    const newStartMs =
-      options.newStartTime instanceof Date
-        ? options.newStartTime.getTime()
-        : new Date(options.newStartTime).getTime();
+    const newStartMs = new Date(options.newStartTime).getTime();
     if (isNaN(newStartMs)) {
       throw new Error('Invalid new start time');
     }
     if (referenceTimeMs === null) {
       throw new Error('Could not find activity start time in FIT file');
     }
-    deltaSec = Math.round((newStartMs - referenceTimeMs) / 1000);
-  }
+    const deltaMs = newStartMs - referenceTimeMs;
 
-  if (deltaSec !== 0) {
-    for (const m of decodedMessages) {
-      if (typeof m.timestamp === 'number' && m.timestamp !== 0xffffffff && m.timestamp > 0) {
-        m.timestamp += deltaSec;
+    const shiftDatesInList = (list) => {
+      for (const item of list) {
+        if (item.timestamp instanceof Date) {
+          item.timestamp = new Date(item.timestamp.getTime() + deltaMs);
+        }
+        if (item.startTime instanceof Date) {
+          item.startTime = new Date(item.startTime.getTime() + deltaMs);
+        }
+        if (item.timeCreated instanceof Date) {
+          item.timeCreated = new Date(item.timeCreated.getTime() + deltaMs);
+        }
+        if (typeof item.localTimestamp === 'number' && item.localTimestamp > 0) {
+          item.localTimestamp += Math.round(deltaMs / 1000);
+        }
       }
-      if (typeof m.startTime === 'number' && m.startTime !== 0xffffffff && m.startTime > 0) {
-        m.startTime += deltaSec;
-      }
-      if (typeof m.timeCreated === 'number' && m.timeCreated !== 0xffffffff && m.timeCreated > 0) {
-        m.timeCreated += deltaSec;
-      }
-      if (typeof m.localTimestamp === 'number' && m.localTimestamp !== 0xffffffff && m.localTimestamp > 0) {
-        m.localTimestamp += deltaSec;
-      }
-    }
+    };
+
+    shiftDatesInList(fileIds);
+    shiftDatesInList(deviceInfos);
+    shiftDatesInList(events);
+    shiftDatesInList(records);
+    shiftDatesInList(laps);
+    shiftDatesInList(sessions);
+    shiftDatesInList(activities);
   }
 
   // 2. Trim distance if requested
-  if (options.trimDistanceKm !== undefined && options.trimDistanceKm > 0) {
+  if (options.trimDistanceKm !== undefined && options.trimDistanceKm > 0 && records.length >= 2) {
     const targetDistM = options.trimDistanceKm * 1000;
-    const targetDistRaw = Math.round(targetDistM * 100); // FIT distance unit = cm
 
-    const recordIndices = [];
-    decodedMessages.forEach((m, idx) => {
-      if (m.mesgNum === 20) recordIndices.push(idx);
-    });
+    // Ensure every record has cumulative distance in meters
+    let prevLat = null;
+    let prevLon = null;
+    let runningDistM = 0;
 
-    if (recordIndices.length >= 2) {
-      // Ensure every record has a distance value (fallback to haversine if missing)
-      let prevLat = null;
-      let prevLon = null;
-      let runningDistM = 0;
-
-      for (const idx of recordIndices) {
-        const rec = decodedMessages[idx];
-        const hasCoord =
-          typeof rec.positionLat === 'number' &&
-          rec.positionLat !== 0x7fffffff &&
-          typeof rec.positionLong === 'number' &&
-          rec.positionLong !== 0x7fffffff;
-
-        if (typeof rec.distance === 'number' && rec.distance !== 0xffffffff) {
-          runningDistM = rec.distance / 100;
-        } else if (hasCoord) {
-          const lat = semicirclesToDeg(rec.positionLat);
-          const lon = semicirclesToDeg(rec.positionLong);
-          if (prevLat !== null) {
-            runningDistM += haversine(prevLat, prevLon, lat, lon);
-          }
-          rec.distance = Math.round(runningDistM * 100);
+    for (const rec of records) {
+      const hasCoord =
+        typeof rec.positionLat === 'number' && typeof rec.positionLong === 'number';
+      if (typeof rec.distance === 'number' && Number.isFinite(rec.distance)) {
+        runningDistM = rec.distance;
+      } else if (hasCoord) {
+        const lat = semicirclesToDeg(rec.positionLat);
+        const lon = semicirclesToDeg(rec.positionLong);
+        if (prevLat !== null) {
+          runningDistM += haversine(prevLat, prevLon, lat, lon);
         }
+        rec.distance = Number(runningDistM.toFixed(2));
+      }
+      if (hasCoord) {
+        prevLat = semicirclesToDeg(rec.positionLat);
+        prevLon = semicirclesToDeg(rec.positionLong);
+      }
+    }
 
-        if (hasCoord) {
-          prevLat = semicirclesToDeg(rec.positionLat);
-          prevLon = semicirclesToDeg(rec.positionLong);
+    const totalDistM = records[records.length - 1].distance || 0;
+
+    if (targetDistM < totalDistM) {
+      let cutPos = records.length - 1;
+      for (let i = 0; i < records.length; i++) {
+        if ((records[i].distance || 0) >= targetDistM) {
+          cutPos = i;
+          break;
         }
       }
 
-      const lastRec = decodedMessages[recordIndices[recordIndices.length - 1]];
-      const totalDistM = (lastRec.distance || 0) / 100;
+      if (cutPos > 0) {
+        const prevRec = records[cutPos - 1];
+        const currRec = records[cutPos];
+        const prevD = prevRec.distance || 0;
+        const currD = currRec.distance || 0;
+        const segD = currD - prevD;
+        const ratio = segD > 0 ? Math.max(0, Math.min(1, (targetDistM - prevD) / segD)) : 0;
 
-      if (targetDistM < totalDistM) {
-        let cutPos = recordIndices.length - 1;
-        for (let i = 0; i < recordIndices.length; i++) {
-          const dM = (decodedMessages[recordIndices[i]].distance || 0) / 100;
-          if (dM >= targetDistM) {
-            cutPos = i;
-            break;
-          }
+        if (typeof prevRec.positionLat === 'number' && typeof currRec.positionLat === 'number') {
+          currRec.positionLat = Math.round(
+            prevRec.positionLat + (currRec.positionLat - prevRec.positionLat) * ratio
+          );
+          currRec.positionLong = Math.round(
+            prevRec.positionLong + (currRec.positionLong - prevRec.positionLong) * ratio
+          );
         }
 
-        // Interpolate final record point to match targetDistance
-        if (cutPos > 0) {
-          const prevRec = decodedMessages[recordIndices[cutPos - 1]];
-          const currRec = decodedMessages[recordIndices[cutPos]];
-          const prevD = (prevRec.distance || 0) / 100;
-          const currD = (currRec.distance || 0) / 100;
-          const segD = currD - prevD;
-          const ratio = segD > 0 ? Math.max(0, Math.min(1, (targetDistM - prevD) / segD)) : 0;
-
-          if (
-            typeof prevRec.positionLat === 'number' &&
-            typeof currRec.positionLat === 'number' &&
-            prevRec.positionLat !== 0x7fffffff &&
-            currRec.positionLat !== 0x7fffffff
-          ) {
-            currRec.positionLat = Math.round(
-              prevRec.positionLat + (currRec.positionLat - prevRec.positionLat) * ratio
-            );
-            currRec.positionLong = Math.round(
-              prevRec.positionLong + (currRec.positionLong - prevRec.positionLong) * ratio
-            );
-          }
-
-          if (typeof prevRec.timestamp === 'number' && typeof currRec.timestamp === 'number') {
-            currRec.timestamp = Math.round(
-              prevRec.timestamp + (currRec.timestamp - prevRec.timestamp) * ratio
-            );
-          }
-
-          currRec.distance = targetDistRaw;
+        if (prevRec.timestamp instanceof Date && currRec.timestamp instanceof Date) {
+          currRec.timestamp = new Date(
+            Math.round(
+              prevRec.timestamp.getTime() +
+              (currRec.timestamp.getTime() - prevRec.timestamp.getTime()) * ratio
+            )
+          );
         }
 
-        const keepRecordIdxSet = new Set(recordIndices.slice(0, cutPos + 1));
-        const keptRecords = recordIndices
-          .slice(0, cutPos + 1)
-          .map((idx) => decodedMessages[idx]);
+        currRec.distance = Number(targetDistM.toFixed(2));
+      }
 
-        // Recalculate summary stats from keptRecords
-        const firstKept = keptRecords[0];
-        const lastKept = keptRecords[keptRecords.length - 1];
-        const newEndTimestamp = lastKept.timestamp;
-        const newDurationSec = Math.max(1, (lastKept.timestamp || 0) - (firstKept.timestamp || 0));
-        const newDurationMs = newDurationSec * 1000;
-        const avgSpeedRaw = Math.round((targetDistM / newDurationSec) * 1000); // mm/s
+      records = records.slice(0, cutPos + 1);
 
-        let maxSpeedRaw = 0;
-        let hrSum = 0;
-        let hrCount = 0;
-        let maxHr = 0;
-        let ascentM = 0;
-        let descentM = 0;
-        let prevAlt = null;
+      const firstKept = records[0];
+      const lastKept = records[records.length - 1];
+      const newStartDate = firstKept.timestamp;
+      const newEndDate = lastKept.timestamp;
+      const newDurationSec =
+        newStartDate instanceof Date && newEndDate instanceof Date
+          ? Math.max(1, (newEndDate.getTime() - newStartDate.getTime()) / 1000)
+          : 1;
+      const avgSpeedMps = Number((targetDistM / newDurationSec).toFixed(3));
 
-        for (const r of keptRecords) {
-          const spd = r.enhancedSpeed || r.speed || 0;
-          if (spd !== 0xffffffff && spd !== 0xffff && spd > maxSpeedRaw) {
-            maxSpeedRaw = spd;
-          }
-          if (typeof r.heartRate === 'number' && r.heartRate > 0 && r.heartRate < 255) {
-            hrSum += r.heartRate;
-            hrCount++;
-            if (r.heartRate > maxHr) maxHr = r.heartRate;
-          }
-          const rawAlt =
-            typeof r.enhancedAltitude === 'number' && r.enhancedAltitude !== 0xffffffff
-              ? r.enhancedAltitude / 5 - 500
-              : typeof r.altitude === 'number' && r.altitude !== 0xffff
-                ? r.altitude / 5 - 500
-                : null;
-          if (rawAlt !== null) {
-            if (prevAlt !== null) {
-              const diff = rawAlt - prevAlt;
-              if (diff > 0) ascentM += diff;
-              else descentM += Math.abs(diff);
-            }
-            prevAlt = rawAlt;
-          }
+      let maxSpeedMps = 0;
+      let hrSum = 0;
+      let hrCount = 0;
+      let maxHr = 0;
+      let ascentM = 0;
+      let descentM = 0;
+      let prevAlt = null;
+
+      for (const r of records) {
+        const spd = r.enhancedSpeed || r.speed || 0;
+        if (spd > maxSpeedMps) maxSpeedMps = spd;
+
+        if (typeof r.heartRate === 'number' && r.heartRate > 0 && r.heartRate < 255) {
+          hrSum += r.heartRate;
+          hrCount++;
+          if (r.heartRate > maxHr) maxHr = r.heartRate;
         }
 
-        const avgHr = hrCount > 0 ? Math.round(hrSum / hrCount) : null;
-
-        // Filter out trimmed records & update LAP / SESSION / ACTIVITY messages
-        const filteredMessages = [];
-        let lapReplaced = false;
-
-        for (let i = 0; i < decodedMessages.length; i++) {
-          const m = decodedMessages[i];
-          if (m.mesgNum === 20) {
-            if (keepRecordIdxSet.has(i)) {
-              filteredMessages.push(m);
-            }
-            continue;
+        const alt =
+          typeof r.enhancedAltitude === 'number'
+            ? r.enhancedAltitude
+            : typeof r.altitude === 'number'
+              ? r.altitude
+              : null;
+        if (alt !== null) {
+          if (prevAlt !== null) {
+            const diff = alt - prevAlt;
+            if (diff > 0) ascentM += diff;
+            else descentM += Math.abs(diff);
           }
-
-          if (m.mesgNum === 19) {
-            // Consolidate into a single updated LAP matching the trimmed track
-            if (!lapReplaced) {
-              m.messageIndex = 0;
-              m.startTime = firstKept.timestamp;
-              m.timestamp = newEndTimestamp;
-              m.totalDistance = targetDistRaw;
-              m.totalTimerTime = newDurationMs;
-              m.totalElapsedTime = newDurationMs;
-              m.avgSpeed = avgSpeedRaw;
-              if (maxSpeedRaw > 0) m.maxSpeed = maxSpeedRaw;
-              if (avgHr !== null) m.avgHeartRate = avgHr;
-              if (maxHr > 0) m.maxHeartRate = maxHr;
-              if (typeof firstKept.positionLat === 'number') m.startPositionLat = firstKept.positionLat;
-              if (typeof firstKept.positionLong === 'number') m.startPositionLong = firstKept.positionLong;
-              if (typeof lastKept.positionLat === 'number') m.endPositionLat = lastKept.positionLat;
-              if (typeof lastKept.positionLong === 'number') m.endPositionLong = lastKept.positionLong;
-              filteredMessages.push(m);
-              lapReplaced = true;
-            }
-            continue;
-          }
-
-          if (m.mesgNum === 18) {
-            // SESSION
-            m.startTime = firstKept.timestamp;
-            m.timestamp = newEndTimestamp;
-            m.totalDistance = targetDistRaw;
-            m.totalTimerTime = newDurationMs;
-            m.totalElapsedTime = newDurationMs;
-            if ('totalActiveTime' in m) m.totalActiveTime = newDurationMs;
-            m.avgSpeed = avgSpeedRaw;
-            if (maxSpeedRaw > 0) m.maxSpeed = maxSpeedRaw;
-            if (avgHr !== null) m.avgHeartRate = avgHr;
-            if (maxHr > 0) m.maxHeartRate = maxHr;
-            if (ascentM > 0) m.totalAscent = Math.round(ascentM);
-            if (descentM > 0) m.totalDescent = Math.round(descentM);
-            m.numLaps = 1;
-          }
-
-          if (m.mesgNum === 34) {
-            // ACTIVITY
-            m.timestamp = newEndTimestamp;
-            m.totalTimerTime = newDurationMs;
-          }
-
-          filteredMessages.push(m);
+          prevAlt = alt;
         }
+      }
 
-        decodedMessages.length = 0;
-        decodedMessages.push(...filteredMessages);
+      const avgHr = hrCount > 0 ? Math.round(hrSum / hrCount) : undefined;
+      const targetDistRounded = Number(targetDistM.toFixed(2));
+
+      // Update / consolidate LAP
+      const baseLap = laps[0] || { mesgNum: 19 };
+      baseLap.messageIndex = 0;
+      if (newStartDate) baseLap.startTime = newStartDate;
+      if (newEndDate) baseLap.timestamp = newEndDate;
+      baseLap.totalDistance = targetDistRounded;
+      baseLap.totalTimerTime = newDurationSec;
+      baseLap.totalElapsedTime = newDurationSec;
+      baseLap.avgSpeed = avgSpeedMps;
+      if ('enhancedAvgSpeed' in baseLap) baseLap.enhancedAvgSpeed = avgSpeedMps;
+      if (maxSpeedMps > 0) {
+        baseLap.maxSpeed = maxSpeedMps;
+        if ('enhancedMaxSpeed' in baseLap) baseLap.enhancedMaxSpeed = maxSpeedMps;
+      }
+      if (avgHr !== undefined) baseLap.avgHeartRate = avgHr;
+      if (maxHr > 0) baseLap.maxHeartRate = maxHr;
+      if (typeof firstKept.positionLat === 'number') baseLap.startPositionLat = firstKept.positionLat;
+      if (typeof firstKept.positionLong === 'number') baseLap.startPositionLong = firstKept.positionLong;
+      if (typeof lastKept.positionLat === 'number') baseLap.endPositionLat = lastKept.positionLat;
+      if (typeof lastKept.positionLong === 'number') baseLap.endPositionLong = lastKept.positionLong;
+      laps = [baseLap];
+
+      // Update SESSION
+      if (sessions[0]) {
+        if (newStartDate) sessions[0].startTime = newStartDate;
+        if (newEndDate) sessions[0].timestamp = newEndDate;
+        sessions[0].totalDistance = targetDistRounded;
+        sessions[0].totalTimerTime = newDurationSec;
+        sessions[0].totalElapsedTime = newDurationSec;
+        if ('totalActiveTime' in sessions[0]) sessions[0].totalActiveTime = newDurationSec;
+        sessions[0].avgSpeed = avgSpeedMps;
+        if ('enhancedAvgSpeed' in sessions[0]) sessions[0].enhancedAvgSpeed = avgSpeedMps;
+        if (maxSpeedMps > 0) {
+          sessions[0].maxSpeed = maxSpeedMps;
+          if ('enhancedMaxSpeed' in sessions[0]) sessions[0].enhancedMaxSpeed = maxSpeedMps;
+        }
+        if (avgHr !== undefined) sessions[0].avgHeartRate = avgHr;
+        if (maxHr > 0) sessions[0].maxHeartRate = maxHr;
+        if (ascentM > 0) sessions[0].totalAscent = Math.round(ascentM);
+        if (descentM > 0) sessions[0].totalDescent = Math.round(descentM);
+        sessions[0].numLaps = 1;
+      }
+
+      // Update ACTIVITY
+      if (activities[0]) {
+        if (newEndDate) activities[0].timestamp = newEndDate;
+        activities[0].totalTimerTime = newDurationSec;
       }
     }
   }
@@ -726,78 +660,62 @@ function editFITFile(fitBuffer, options) {
   // 3. Edit Sport Type & Activity Name
   const sportEnum = options.type !== undefined ? mapSportToFitEnum(options.type) : null;
   if (sportEnum !== null || options.name !== undefined) {
-    let hasSportMsg = false;
-
-    for (const m of decodedMessages) {
-      if (m.mesgNum === 18) {
-        // SESSION
-        if (sportEnum !== null) {
-          m.sport = sportEnum;
-          m.subSport = 0;
-        }
-      } else if (m.mesgNum === 19) {
-        // LAP
-        if (sportEnum !== null) {
-          m.sport = sportEnum;
-        }
-      } else if (m.mesgNum === 12) {
-        // SPORT
-        hasSportMsg = true;
-        if (sportEnum !== null) m.sport = sportEnum;
-        if (options.name !== undefined) m.name = options.name;
-      }
+    if (sessions[0] && sportEnum !== null) {
+      sessions[0].sport = sportEnum;
+      sessions[0].subSport = 0;
     }
-
-    // If FIT file didn't have a SPORT message (12), insert one right after FILE_ID (0)
-    if (!hasSportMsg) {
-      const sessionMsg = decodedMessages.find((m) => m.mesgNum === 18);
-      const sportMsg = {
+    for (const lap of laps) {
+      if (sportEnum !== null) lap.sport = sportEnum;
+    }
+    if (sports[0]) {
+      if (sportEnum !== null) sports[0].sport = sportEnum;
+      if (options.name !== undefined) sports[0].name = options.name;
+    } else {
+      sports.push({
         mesgNum: 12,
-        sport: sportEnum !== null ? sportEnum : sessionMsg?.sport ?? 1,
+        sport: sportEnum !== null ? sportEnum : sessions[0]?.sport ?? 1,
         subSport: 0,
         ...(options.name !== undefined && { name: options.name })
-      };
-      const fileIdIdx = decodedMessages.findIndex((m) => m.mesgNum === 0);
-      decodedMessages.splice(fileIdIdx >= 0 ? fileIdIdx + 1 : 0, 0, sportMsg);
+      });
     }
   }
 
   // 4. Edit Creator / Device Name
   if (options.creator !== undefined) {
-    let hasDeviceInfo = false;
-    for (const m of decodedMessages) {
-      if (m.mesgNum === 0) {
-        // FILE_ID
-        m.productName = options.creator;
-      } else if (m.mesgNum === 23) {
-        // DEVICE_INFO
-        hasDeviceInfo = true;
-        m.productName = options.creator;
-      }
+    if (fileIds[0]) {
+      fileIds[0].productName = options.creator;
     }
-
-    if (!hasDeviceInfo) {
-      const fileIdIdx = decodedMessages.findIndex((m) => m.mesgNum === 0);
-      const firstRec = decodedMessages.find((m) => m.mesgNum === 20);
-      const devMsg = {
+    if (deviceInfos.length > 0) {
+      deviceInfos[0].productName = options.creator;
+    } else {
+      deviceInfos.push({
         mesgNum: 23,
         deviceIndex: 0,
         productName: options.creator,
-        ...(firstRec?.timestamp && { timestamp: firstRec.timestamp })
-      };
-      decodedMessages.splice(fileIdIdx >= 0 ? fileIdIdx + 1 : 0, 0, devMsg);
+        ...(records[0]?.timestamp && { timestamp: records[0].timestamp })
+      });
     }
   }
 
-  // Encode modified FIT messages
+  // Write all messages in valid FIT sequence
   const encoder = new Encoder();
-  for (const fieldObj of decodedMessages) {
-    encoder.writeMesg(fieldObj);
+  const orderedMessages = [
+    ...fileIds,
+    ...deviceInfos,
+    ...sports,
+    ...events,
+    ...records,
+    ...laps,
+    ...sessions,
+    ...activities
+  ];
+
+  for (const msg of orderedMessages) {
+    encoder.writeMesg(msg);
   }
 
   const buffer = Buffer.from(encoder.close());
-  // Fix protocol version: SDK writes 2, should be 32 (0x20 for FIT protocol 2.0)
-  buffer[1] = 0x20;
+  buffer[1] = 0x20; // FIT Protocol 2.0
 
   // Recalculate header & file CRC
   const CRC_TABLE = [
@@ -826,123 +744,9 @@ function editFITFile(fitBuffer, options) {
   return buffer;
 }
 
-/**
- * Map FIT message number and field number to FIT SDK field names
- */
-function getFitFieldName(mesgNum, fieldNum) {
-  const fieldMap = {
-    // FILE_ID (0)
-    0: {
-      0: 'type',
-      1: 'manufacturer',
-      2: 'product',
-      3: 'serialNumber',
-      4: 'timeCreated',
-      8: 'productName'
-    },
-    // DEVICE_INFO (23)
-    23: {
-      0: 'deviceIndex',
-      2: 'manufacturer',
-      4: 'product',
-      27: 'productName',
-      253: 'timestamp'
-    },
-    // SPORT (12)
-    12: {
-      0: 'sport',
-      1: 'subSport',
-      3: 'name'
-    },
-    // EVENT (21)
-    21: {
-      0: 'event',
-      1: 'eventType',
-      2: 'eventGroup',
-      253: 'timestamp'
-    },
-    // SESSION (18)
-    18: {
-      253: 'timestamp',
-      2: 'startTime',
-      4: 'messageIndex',
-      5: 'sport',
-      6: 'subSport',
-      7: 'totalElapsedTime',
-      8: 'totalTimerTime',
-      9: 'totalDistance',
-      10: 'totalCycles',
-      11: 'totalCalories',
-      13: 'avgSpeed',
-      14: 'maxSpeed',
-      15: 'avgHeartRate',
-      16: 'maxHeartRate',
-      17: 'avgCadence',
-      18: 'maxCadence',
-      19: 'totalAscent',
-      20: 'totalDescent',
-      22: 'avgTemperature',
-      23: 'maxTemperature',
-      25: 'numLaps',
-      134: 'totalActiveTime',
-      254: 'messageIndex'
-    },
-    // LAP (19)
-    19: {
-      254: 'messageIndex',
-      253: 'timestamp',
-      0: 'event',
-      1: 'eventType',
-      2: 'startTime',
-      3: 'startPositionLat',
-      4: 'startPositionLong',
-      5: 'endPositionLat',
-      6: 'endPositionLong',
-      7: 'totalElapsedTime',
-      8: 'totalTimerTime',
-      9: 'totalDistance',
-      13: 'avgSpeed',
-      14: 'maxSpeed',
-      15: 'avgHeartRate',
-      16: 'maxHeartRate',
-      24: 'lapTrigger',
-      25: 'sport'
-    },
-    // RECORD (20)
-    20: {
-      253: 'timestamp',
-      0: 'positionLat',
-      1: 'positionLong',
-      2: 'altitude',
-      3: 'distance',
-      4: 'heartRate',
-      5: 'cadence',
-      6: 'speed',
-      7: 'enhancedSpeed',
-      8: 'power',
-      9: 'enhancedAltitude',
-      10: 'temperature',
-      11: 'leftRightBalance',
-      12: 'gpsAccuracy',
-      14: 'verticalSpeed',
-      15: 'stanceTime',
-      16: 'stanceTimeBalance',
-      17: 'stepLength'
-    },
-    // ACTIVITY (34)
-    34: {
-      253: 'timestamp',
-      0: 'totalTimerTime',
-      1: 'numSessions',
-      2: 'type',
-      3: 'event',
-      4: 'eventType',
-      5: 'localTimestamp'
-    }
-  };
-
-  return fieldMap[mesgNum]?.[fieldNum];
-}
+// ============================================================================
+// HTTP HANDLER
+// ============================================================================
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
@@ -989,7 +793,6 @@ module.exports = async (req, res) => {
       if (isFit) {
         const hasAnyEditOption = Object.keys(options).length > 0;
 
-        // Inspect mode (when file is first selected in UI or no edit parameters passed)
         if (inspectOnly || !hasAnyEditOption) {
           const fitInfo = inspectFITFile(fileBuffer);
           return res.status(200).json({
@@ -1000,7 +803,6 @@ module.exports = async (req, res) => {
           });
         }
 
-        // Apply all requested edits to FIT file
         const modifiedBuffer = editFITFile(fileBuffer, options);
         const outputFilename = originalFilename.replace(/\.fit$/i, '_edited.fit');
 
@@ -1010,7 +812,6 @@ module.exports = async (req, res) => {
         res.setHeader('Content-Length', modifiedBuffer.length);
         return res.end(modifiedBuffer);
       } else {
-        // Apply all requested edits to GPX file
         const xml = fileBuffer.toString('utf8');
         const result = editGPXFromXML(xml, options);
         const outputFilename = originalFilename.replace(/\.gpx$/i, '_edited.gpx');

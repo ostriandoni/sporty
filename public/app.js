@@ -298,10 +298,19 @@
     }
   }
 
-  function showResult(filename, summaryObj, xmlContent) {
-    state.lastDownload = { filename, xmlContent };
+  function showResult(filename, summaryObj, xmlContent, binaryBlob = null) {
+    state.lastDownload = { filename, xmlContent, binaryBlob };
     els.resultFilename.textContent = `Output file: ${filename}`;
     els.resultSummary.textContent = JSON.stringify(summaryObj, null, 2);
+
+    const isFitOutput = filename.toLowerCase().endsWith('.fit');
+    els.btnDownloadResult.textContent = isFitOutput ? 'Download (.fit)' : 'Download (.gpx)';
+
+    const btnAnalyze = document.getElementById('btn-analyze-result');
+    if (btnAnalyze) {
+      btnAnalyze.classList.toggle('hidden', isFitOutput || !xmlContent);
+    }
+
     els.resultBox.classList.remove('hidden');
     els.resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -575,7 +584,9 @@
     // Download result
     els.btnDownloadResult.addEventListener('click', () => {
       if (!state.lastDownload) return;
-      const blob = new Blob([state.lastDownload.xmlContent], { type: 'application/gpx+xml' });
+      const blob =
+        state.lastDownload.binaryBlob ||
+        new Blob([state.lastDownload.xmlContent], { type: 'application/gpx+xml' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -1106,7 +1117,7 @@
               ...(newStartTime && { newStartTime })
             }
           };
-          showResult(fitName, summary, '');
+          showResult(fitName, summary, '', blob);
           showToast('FIT Basic Editor completed.', 'success');
         } else {
           const data = await postFormData('/api/basic-editor', fd);
@@ -1254,7 +1265,7 @@
 
         // Show result box - use original GPX XML for "Analyze Result"
         const summary = { message: 'FIT file generated successfully', originalFile: file.name, outputFile: fitName };
-        showResult(fitName, summary, gpxXml);
+        showResult(fitName, summary, gpxXml, blob);
 
         showToast('GPX to FIT conversion completed.', 'success');
       } catch (err) {
