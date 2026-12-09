@@ -645,8 +645,17 @@ function replicateLapGPXFromXML(xml, laps) {
     for (const node of nodes) {
       if (!node || typeof node !== "object") continue;
       if (node.trkseg && !replaced) {
-        const nonTrkpt = node.trkseg.filter((child) => !child || !child.trkpt);
-        node.trkseg = [...nonTrkpt, ...replicatedNodes];
+        const nonTrkpt = node.trkseg.filter((child) => {
+          if (!child || typeof child !== "object" || child.trkpt) return false;
+          if ("#text" in child && String(child["#text"]).trim() === "") return false;
+          return true;
+        });
+        const formattedNodes = [];
+        for (const ptNode of replicatedNodes) {
+          formattedNodes.push({ "#text": "\n\t\t\t" }, ptNode);
+        }
+        formattedNodes.push({ "#text": "\n\t\t" });
+        node.trkseg = [...nonTrkpt, ...formattedNodes];
         replaced = true;
         return;
       }
