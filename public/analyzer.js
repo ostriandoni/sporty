@@ -141,6 +141,22 @@
       throw new Error('Fewer than 2 valid GPS coordinates found.');
     }
 
+    return buildActivityFromRawPoints(rawPoints, {
+      activityName,
+      fileName,
+      activityType,
+      creator
+    });
+  }
+
+  function buildActivityFromRawPoints(rawPoints, meta = {}) {
+    const {
+      activityName = 'Activity',
+      fileName = 'Activity.gpx',
+      activityType = 'running',
+      creator = ''
+    } = meta;
+
     // 3-point moving average smoothing to suppress GPS altitude noise
     const smoothedEle = rawPoints.map((p, idx, arr) => {
       if (p.ele === null) return null;
@@ -276,6 +292,222 @@
       hasElevation,
       hasHeartRate
     };
+  }
+
+  // =========================================================================
+  // CLIENT-SIDE BINARY FIT PARSER
+  // =========================================================================
+  function parseFIT(arrayBuffer, fileName = 'Activity.fit') {
+    const bytes = new Uint8Array(arrayBuffer);
+    if (bytes.byteLength < 14) {
+      throw new Error('Invalid FIT file: file is too small.');
+    }
+
+    const view = new DataView(arrayBuffer);
+    const headerSize = bytes[0];
+    if (headerSize < 12 || headerSize > bytes.byteLength) {
+      throw new Error('Invalid FIT file header size.');
+    }
+
+    const sig = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+    if (sig !== '.FIT') {
+      throw new Error('Invalid FIT file signature.');
+    }
+
+    const dataSize = view.getUint32(4, true);
+    const dataEnd = dataSize > 0
+      ? Math.min(bytes.byteLength, headerSize + dataSize)
+      : Math.max(headerSize, bytes.byteLength - 2);
+
+    const FIT_EPOCH_MS = Date.UTC(1989, 11, 31, 0, 0, 0);
+    const SEMICIRCLE_TO_DEG = 180 / 2147483648;
+    const SPORT_NAMES = {
+      0: 'generic',
+      1: 'running',
+      2: 'cycling',
+      5: 'swimming',
+      11: 'walking',
+      17: 'hiking'
+    };
+
+    const definitions = {};
+    let offset = headerSize;
+    let lastTimestamp = 0;
+
+    let activityName = fileName.replace(/\.fit$/i, '');
+    let activityType = 'running';
+    let creator = '';
+    const rawPoints = [];
+
+    function readFieldValue(off, size, baseType, littleEndian) {
+      const typeNum = baseType & 0x1f;
+      if (off + size > dataEnd) return null;
+
+      if (typeNum === 7) {
+        let str = '';
+        for (let i = 0; i < size; i++) {
+          const c = bytes[off + i];
+          if (c === 0) break;
+          str += String.fromCharCode(c);
+        }
+        return str.trim() || null;
+      }
+
+      if (size === 1) {
+        if (typeNum === 1) {
+          const v = view.getInt8(off);
+          return v === 0x7f ? null : v;
+        }
+        const v = view.getUint8(off);
+        if (typeNum === 10) return v === 0 ? null : v;
+        return v === 0xff ? null : v;
+      }
+      if (size === 2) {
+        if (typeNum === 3) {
+          const v = view.getInt16(off, littleEndian);
+          return v === 0x7fff ? null : v;
+        }
+        const v = view.getUint16(off, littleEndian);
+        if (typeNum === 11) return v === 0 ? null : v;
+        return v === 0xffff ? null : v;
+      }
+      if (size === 4) {
+        if (typeNum === 5) {
+          const v = view.getInt32(off, littleEndian);
+          return v === 0x7fffffff ? null : v;
+        }
+        if (typeNum === 8) {
+          const v = view.getFloat32(off, littleEndian);
+          return Number.isFinite(v) ? v : null;
+        }
+        const v = view.getUint32(off, littleEndian);
+        if (typeNum === 12) return v === 0 ? null : v;
+        return v === 0xffffffff ? null : v;
+      }
+      if (size === 8 && typeNum === 9) {
+        const v = view.getFloat64(off, littleEndian);
+        return Number.isFinite(v) ? v : null;
+      }
+      return null;
+    }
+
+    while (offset < dataEnd) {
+      const recordHeader = bytes[offset++];
+      const isCompressedTs = (recordHeader & 0x80) !== 0;
+
+      if (isCompressedTs) {
+        const localMesgNum = (recordHeader >> 5) & 0x03;
+        const timeOffset = recordHeader & 0x1f;
+        lastTimestamp += (timeOffset - (lastTimestamp & 0x1f)) & 0x1f;
+        const def = definitions[localMesgNum];
+        if (!def) break;
+
+        const fieldsMap = {};
+        for (const f of def.fields) {
+          const val = readFieldValue(offset, f.size, f.baseType, def.littleEndian);
+          if (val !== null) fieldsMap[f.num] = val;
+          offset += f.size;
+        }
+        offset += def.devBytes;
+        processRecord(def.globalMesgNum, fieldsMap, lastTimestamp);
+        continue;
+      }
+
+      const isDefinition = (recordHeader & 0x40) !== 0;
+      const hasDevData = (recordHeader & 0x20) !== 0;
+      const localMesgNum = recordHeader & 0x0f;
+
+      if (isDefinition) {
+        if (offset + 5 > dataEnd) break;
+        const arch = bytes[offset + 1];
+        const littleEndian = arch === 0;
+        const globalMesgNum = view.getUint16(offset + 2, littleEndian);
+        const numFields = bytes[offset + 4];
+        offset += 5;
+
+        const fields = [];
+        for (let i = 0; i < numFields && offset + 3 <= dataEnd; i++) {
+          fields.push({
+            num: bytes[offset],
+            size: bytes[offset + 1],
+            baseType: bytes[offset + 2]
+          });
+          offset += 3;
+        }
+
+        let devBytes = 0;
+        if (hasDevData && offset < dataEnd) {
+          const numDevFields = bytes[offset++];
+          for (let i = 0; i < numDevFields && offset + 3 <= dataEnd; i++) {
+            devBytes += bytes[offset + 1];
+            offset += 3;
+          }
+        }
+
+        definitions[localMesgNum] = { globalMesgNum, littleEndian, fields, devBytes };
+      } else {
+        const def = definitions[localMesgNum];
+        if (!def) break;
+
+        const fieldsMap = {};
+        for (const f of def.fields) {
+          const val = readFieldValue(offset, f.size, f.baseType, def.littleEndian);
+          if (val !== null) fieldsMap[f.num] = val;
+          offset += f.size;
+        }
+        offset += def.devBytes;
+
+        if (fieldsMap[253] !== undefined) {
+          lastTimestamp = fieldsMap[253];
+        }
+        processRecord(def.globalMesgNum, fieldsMap, fieldsMap[253] ?? lastTimestamp);
+      }
+    }
+
+    function processRecord(globalMesgNum, f, ts) {
+      if (globalMesgNum === 0) {
+        // FILE_ID
+        if (typeof f[8] === 'string' && !creator) creator = f[8];
+      } else if (globalMesgNum === 23) {
+        // DEVICE_INFO
+        if (typeof f[27] === 'string' && !creator) creator = f[27];
+      } else if (globalMesgNum === 12) {
+        // SPORT
+        if (typeof f[3] === 'string') activityName = f[3];
+        if (typeof f[0] === 'number' && SPORT_NAMES[f[0]]) {
+          activityType = SPORT_NAMES[f[0]];
+        }
+      } else if (globalMesgNum === 20) {
+        // RECORD
+        const rawLat = f[0];
+        const rawLon = f[1];
+        if (typeof rawLat !== 'number' || typeof rawLon !== 'number') return;
+
+        const lat = rawLat * SEMICIRCLE_TO_DEG;
+        const lon = rawLon * SEMICIRCLE_TO_DEG;
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+          return;
+        }
+
+        const rawEle = f[78] !== undefined ? f[78] : f[2];
+        const ele = typeof rawEle === 'number' ? rawEle / 5 - 500 : null;
+        const timeMs = typeof ts === 'number' && ts > 0 ? FIT_EPOCH_MS + ts * 1000 : null;
+        const hr = typeof f[3] === 'number' && f[3] > 25 && f[3] < 245 ? f[3] : null;
+
+        rawPoints.push({ lat, lon, ele, timeMs, hr });
+      }
+    }
+
+    if (rawPoints.length < 2) {
+      throw new Error('FIT file does not contain enough valid GPS record points.');
+    }
+
+    return buildActivityFromRawPoints(rawPoints, {
+      activityName,
+      fileName,
+      activityType,
+      creator
+    });
   }
 
   // =========================================================================
@@ -1465,8 +1697,10 @@
     let loadedCount = 0;
     for (const file of fileList) {
       try {
-        const text = await file.text();
-        const parsed = parseGPX(text, file.name);
+        const isFit = file.name.toLowerCase().endsWith('.fit');
+        const parsed = isFit
+          ? parseFIT(await file.arrayBuffer(), file.name)
+          : parseGPX(await file.text(), file.name);
         state.activities.push(parsed);
         state.activeIndex = state.activities.length - 1;
         loadedCount++;
@@ -1807,6 +2041,25 @@
         showToast(`Loaded "${parsed.name}" in Run Analyzer`, 'success');
       } catch (err) {
         showToast(err.message || 'Failed to load GPX into Run Analyzer.', 'error');
+      }
+    });
+
+    window.addEventListener('powergpx:load-fit-blob', async (e) => {
+      const { blob, filename } = e.detail || {};
+      if (!blob) return;
+      try {
+        const buf = await blob.arrayBuffer();
+        const parsed = parseFIT(buf, filename || 'Result.fit');
+        state.activities.push(parsed);
+        state.activeIndex = state.activities.length - 1;
+        state.highlightedSplitIdx = null;
+        state.hoverPointIndex = null;
+        state.chartHoverIdx = null;
+        document.getElementById('an-map-clear')?.classList.add('hidden');
+        renderDashboard();
+        showToast(`Loaded "${parsed.name}" (.fit) in Run Analyzer`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Failed to load FIT into Run Analyzer.', 'error');
       }
     });
 

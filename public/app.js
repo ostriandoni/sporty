@@ -601,13 +601,22 @@
 
     // Analyze result directly in Run Analyzer
     document.getElementById('btn-analyze-result')?.addEventListener('click', () => {
-      if (!state.lastDownload?.xmlContent) return;
-      const { xmlContent, filename } = state.lastDownload;
+      if (!state.lastDownload) return;
+      const { xmlContent, filename, binaryBlob } = state.lastDownload;
+      const isFit = filename?.toLowerCase().endsWith('.fit') && binaryBlob;
+      if (!isFit && !xmlContent) return;
+
       openTool('analyzer');
       requestAnimationFrame(() => {
-        window.dispatchEvent(new CustomEvent('powergpx:load-gpx-xml', {
-          detail: { xml: xmlContent, filename }
-        }));
+        if (isFit) {
+          window.dispatchEvent(new CustomEvent('powergpx:load-fit-blob', {
+            detail: { blob: binaryBlob, filename }
+          }));
+        } else {
+          window.dispatchEvent(new CustomEvent('powergpx:load-gpx-xml', {
+            detail: { xml: xmlContent, filename }
+          }));
+        }
       });
     });
 

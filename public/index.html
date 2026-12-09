@@ -591,9 +591,9 @@
               </select>
               <label for="an-file-input"
                 class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition">
-                <span id="an-upload-btn-label">Upload GPX</span>
+                <span id="an-upload-btn-label">Upload GPX / FIT</span>
               </label>
-              <input id="an-file-input" type="file" accept=".gpx,application/gpx+xml,text/xml" multiple
+              <input id="an-file-input" type="file" accept=".gpx,.fit,application/gpx+xml,text/xml,application/octet-stream" multiple
                 class="hidden" />
             </div>
           </div>
@@ -611,17 +611,17 @@
                   </svg>
                 </div>
                 <h3 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">
-                  Drop your <span class="text-sky-600 dark:text-sky-400 font-mono">.gpx</span> running file here
+                  Drop your <span class="text-sky-600 dark:text-sky-400 font-mono">.gpx</span> or <span class="text-sky-600 dark:text-sky-400 font-mono">.fit</span> running file here
                 </h3>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
-                  Supports GPX exports from <strong class="text-slate-700 dark:text-slate-200">Strava, Garmin, Coros,
+                  Supports GPX &amp; FIT files from <strong class="text-slate-700 dark:text-slate-200">Strava, Garmin, Coros,
                     Zepp/Amazfit, Huawei
                     Health, &amp; Apple Watch</strong>. All data is processed locally in your browser.
                 </p>
                 <div class="flex flex-wrap items-center justify-center gap-3">
                   <label for="an-file-input"
                     class="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-sky-600 hover:bg-sky-500 text-white transition">
-                    Select GPX File
+                    Select GPX / FIT File
                   </label>
                   <button id="an-btn-sample" type="button"
                     class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
