@@ -184,7 +184,11 @@
     els.appView.classList.toggle('hidden', !loggedIn);
     if (loggedIn) {
       els.userEmailBadge.textContent = state.session.user.email || 'Authenticated User';
-      showLanding();
+      if (!state.activeTool) {
+        showLanding();
+      }
+    } else {
+      state.activeTool = null;
     }
   }
 
