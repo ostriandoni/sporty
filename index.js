@@ -608,6 +608,28 @@ function replicateLapGPXFromXML(xml, laps) {
       }
 
       const clonedNode = JSON.parse(JSON.stringify(points[ptIdx].node));
+      if (lapIdx > 0 && clonedNode[":@"]) {
+        const t = ptIdx / Math.max(1, points.length - 1);
+        const taper = Math.sin(t * Math.PI);
+        const driftLatM = taper * (
+          Math.sin(t * Math.PI * 4 + lapIdx * 1.73) * 1.2 +
+          Math.cos(t * Math.PI * 10 + lapIdx * 2.91) * 0.65 +
+          Math.sin(lapIdx * 2.3) * 0.5
+        );
+        const driftLonM = taper * (
+          Math.cos(t * Math.PI * 6 + lapIdx * 2.17) * 1.2 +
+          Math.sin(t * Math.PI * 12 + lapIdx * 1.37) * 0.65 +
+          Math.cos(lapIdx * 1.9) * 0.5
+        );
+        const baseLat = points[ptIdx].lat;
+        const baseLon = points[ptIdx].lon;
+        const newLat = baseLat + driftLatM / 111320;
+        const cosLat = Math.max(0.1, Math.cos((baseLat * Math.PI) / 180));
+        const newLon = baseLon + driftLonM / (111320 * cosLat);
+        clonedNode[":@"]["@_lat"] = newLat.toFixed(7);
+        clonedNode[":@"]["@_lon"] = newLon.toFixed(7);
+      }
+
       const timeNode = clonedNode.trkpt.find((child) => child && child.time);
       updateTimeNode(timeNode, lapTimeMs);
 
