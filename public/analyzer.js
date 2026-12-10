@@ -656,33 +656,32 @@
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }
 
-  function formatDateEN(ms) {
-    if (!ms) return 'Timestamp unavailable';
+  function formatDateOnlyEN(ms) {
+    if (!ms) return 'Date unavailable';
     try {
       return new Intl.DateTimeFormat('en-US', {
         weekday: 'short',
         month: 'short',
         day: 'numeric',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
+        year: 'numeric'
       }).format(new Date(ms));
     } catch {
-      return new Date(ms).toUTCString();
+      return new Date(ms).toDateString();
     }
   }
 
   function formatTimeOfDay(ms) {
-    if (!ms) return '--:--';
+    if (!ms) return '--:--:--';
     try {
       return new Intl.DateTimeFormat('en-US', {
         hour: '2-digit',
         minute: '2-digit',
+        second: '2-digit',
         hour12: false
       }).format(new Date(ms));
     } catch {
       const d = new Date(ms);
-      return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+      return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}:${d.getSeconds().toString().padStart(2, '0')}`;
     }
   }
 
@@ -891,7 +890,7 @@
     document.getElementById('an-dashboard')?.classList.remove('hidden');
 
     const uploadLabel = document.getElementById('an-upload-btn-label');
-    if (uploadLabel) uploadLabel.textContent = 'Upload New GPX';
+    if (uploadLabel) uploadLabel.textContent = 'Upload New GPX / FIT';
 
     const selector = document.getElementById('an-activity-selector');
     if (selector) {
@@ -906,8 +905,14 @@
     }
 
     document.getElementById('an-activity-title').textContent = activity.name;
-    document.getElementById('an-meta-date').textContent = formatDateEN(activity.startTimeMs);
-    document.getElementById('an-meta-points').textContent = `• ${activity.points.length.toLocaleString()} trackpoints`;
+    document.getElementById('an-meta-date').textContent = formatDateOnlyEN(activity.startTimeMs);
+    document.getElementById('an-meta-start-time').textContent = activity.hasTimestamps && activity.startTimeMs
+      ? formatTimeOfDay(activity.startTimeMs)
+      : '--:--:--';
+    document.getElementById('an-meta-finish-time').textContent = activity.hasTimestamps && activity.endTimeMs
+      ? formatTimeOfDay(activity.endTimeMs)
+      : '--:--:--';
+    document.getElementById('an-meta-points').textContent = `${activity.points.length.toLocaleString()} pts`;
 
     // Activity type badge
     const typeEl = document.getElementById('an-meta-type');
@@ -917,16 +922,10 @@
       typeEl.classList.remove('hidden');
     }
 
-    // Creator badge
+    // Device / Creator
     const creatorEl = document.getElementById('an-meta-creator');
     if (creatorEl) {
-      if (activity.creator) {
-        creatorEl.textContent = activity.creator;
-        creatorEl.classList.remove('hidden');
-      } else {
-        creatorEl.textContent = '';
-        creatorEl.classList.add('hidden');
-      }
+      creatorEl.textContent = activity.creator || 'Unknown';
     }
 
     const splits = calculateSplits(activity, state.splitStepMeters, state.useMovingTime);
@@ -948,17 +947,6 @@
     document.getElementById('an-kpi-time-sub').textContent = state.useMovingTime
       ? `Elapsed: ${formatDuration(activity.totalElapsedSec)}`
       : `Moving: ${formatDuration(activity.totalMovingSec)}`;
-
-    // Finish time
-    const finishEl = document.getElementById('an-kpi-time-finish');
-    if (finishEl) {
-      if (activity.hasTimestamps && activity.endTimeMs) {
-        finishEl.innerHTML = `<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><span>Finish: ${formatTimeOfDay(activity.endTimeMs)}</span>`;
-        finishEl.classList.remove('hidden');
-      } else {
-        finishEl.innerHTML = `<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><span>Finish: --:--</span>`;
-      }
-    }
 
     document.getElementById('an-kpi-pace').innerHTML = `${formatPace(avgPaceSec)} <span class="text-sm font-semibold text-slate-400">/km</span>`;
     document.getElementById('an-kpi-speed').textContent = `${avgSpeedKmh.toFixed(1)} km/h`;
