@@ -287,9 +287,17 @@ function editGPXFromXML(xml, options) {
       for (const node of nodes) {
         if (!node || typeof node !== 'object') continue;
         if (node.trkseg && !replaced) {
-          const nonTrkpt = node.trkseg.filter((child) => !child || !child.trkpt);
-          const trimmedNodes = points.map((p) => p.node);
-          node.trkseg = [...nonTrkpt, ...trimmedNodes];
+          const nonTrkpt = node.trkseg.filter((child) => {
+            if (!child || typeof child !== 'object' || child.trkpt) return false;
+            if ('#text' in child && String(child['#text']).trim() === '') return false;
+            return true;
+          });
+          const formattedNodes = [];
+          for (const p of points) {
+            formattedNodes.push({ '#text': '\n\t\t\t' }, p.node);
+          }
+          formattedNodes.push({ '#text': '\n\t\t' });
+          node.trkseg = [...nonTrkpt, ...formattedNodes];
           replaced = true;
           return;
         }
@@ -753,78 +761,79 @@ module.exports = async (req, res) => {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const form = new IncomingForm({ multiples: false });
-  form.parse(req, (err, fields, files) => {
-    if (err) {
-      return res.status(400).json({ error: 'Gagal memproses upload file.' });
+  try {
+    const form = new IncomingForm({ multiples: false });
+    const { fields, files } = await new Promise((resolve, reject) => {
+      form.parse(req, (err, flds, fls) => {
+        if (err) return reject(err);
+        resolve({ fields: flds, files: fls });
+      });
+    });
+
+    const fileObj = Array.isArray(files.gpx) ? files.gpx[0] : files.gpx;
+    if (!fileObj || !fileObj.filepath) {
+      return res.status(400).json({ error: 'File GPX/FIT wajib diunggah.' });
     }
 
-    try {
-      const fileObj = Array.isArray(files.gpx) ? files.gpx[0] : files.gpx;
-      if (!fileObj || !fileObj.filepath) {
-        return res.status(400).json({ error: 'File GPX/FIT wajib diunggah.' });
-      }
+    const originalFilename = fileObj.originalFilename || 'track.gpx';
+    const isFit = originalFilename.toLowerCase().endsWith('.fit');
+    const fileBuffer = fs.readFileSync(fileObj.filepath);
 
-      const originalFilename = fileObj.originalFilename || 'track.gpx';
-      const isFit = originalFilename.toLowerCase().endsWith('.fit');
-      const fileBuffer = fs.readFileSync(fileObj.filepath);
+    const getField = (key) => (Array.isArray(fields[key]) ? fields[key][0] : fields[key]);
 
-      const getField = (key) => (Array.isArray(fields[key]) ? fields[key][0] : fields[key]);
+    const inspectOnly = getField('inspectOnly') === 'true';
+    const name = getField('name');
+    const type = getField('type');
+    const creator = getField('creator');
+    const trimDistanceKm = getField('trimDistanceKm');
+    const newStartTime = getField('newStartTime') || getField('fitNewStartTime');
 
-      const inspectOnly = getField('inspectOnly') === 'true';
-      const name = getField('name');
-      const type = getField('type');
-      const creator = getField('creator');
-      const trimDistanceKm = getField('trimDistanceKm');
-      const newStartTime = getField('newStartTime') || getField('fitNewStartTime');
+    const options = {};
+    if (name !== undefined && name !== '') options.name = name;
+    if (type !== undefined && type !== '') options.type = type;
+    if (creator !== undefined && creator !== '') options.creator = creator;
+    if (trimDistanceKm !== undefined && trimDistanceKm !== '') {
+      const val = Number(trimDistanceKm);
+      if (Number.isFinite(val) && val > 0) options.trimDistanceKm = val;
+    }
+    if (newStartTime !== undefined && newStartTime !== '') {
+      options.newStartTime = newStartTime;
+    }
 
-      const options = {};
-      if (name !== undefined && name !== '') options.name = name;
-      if (type !== undefined && type !== '') options.type = type;
-      if (creator !== undefined && creator !== '') options.creator = creator;
-      if (trimDistanceKm !== undefined && trimDistanceKm !== '') {
-        const val = Number(trimDistanceKm);
-        if (Number.isFinite(val) && val > 0) options.trimDistanceKm = val;
-      }
-      if (newStartTime !== undefined && newStartTime !== '') {
-        options.newStartTime = newStartTime;
-      }
+    if (isFit) {
+      const hasAnyEditOption = Object.keys(options).length > 0;
 
-      if (isFit) {
-        const hasAnyEditOption = Object.keys(options).length > 0;
-
-        if (inspectOnly || !hasAnyEditOption) {
-          const fitInfo = inspectFITFile(fileBuffer);
-          return res.status(200).json({
-            ok: true,
-            isFit: true,
-            fitInfo,
-            filename: originalFilename
-          });
-        }
-
-        const modifiedBuffer = editFITFile(fileBuffer, options);
-        const outputFilename = originalFilename.replace(/\.fit$/i, '_edited.fit');
-
-        res.status(200);
-        res.setHeader('Content-Type', 'application/octet-stream');
-        res.setHeader('Content-Disposition', `attachment; filename="${outputFilename}"`);
-        res.setHeader('Content-Length', modifiedBuffer.length);
-        return res.end(modifiedBuffer);
-      } else {
-        const xml = fileBuffer.toString('utf8');
-        const result = editGPXFromXML(xml, options);
-        const outputFilename = originalFilename.replace(/\.gpx$/i, '_edited.gpx');
-
+      if (inspectOnly || !hasAnyEditOption) {
+        const fitInfo = inspectFITFile(fileBuffer);
         return res.status(200).json({
           ok: true,
-          xml: result.xml,
-          summary: result.summary,
-          filename: outputFilename
+          isFit: true,
+          fitInfo,
+          filename: originalFilename
         });
       }
-    } catch (e) {
-      return res.status(400).json({ error: e.message || 'Gagal memproses file.' });
+
+      const modifiedBuffer = editFITFile(fileBuffer, options);
+      const outputFilename = originalFilename.replace(/\.fit$/i, '_edited.fit');
+
+      res.status(200);
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('Content-Disposition', `attachment; filename="${outputFilename}"`);
+      res.setHeader('Content-Length', modifiedBuffer.length);
+      return res.end(modifiedBuffer);
+    } else {
+      const xml = fileBuffer.toString('utf8');
+      const result = editGPXFromXML(xml, options);
+      const outputFilename = originalFilename.replace(/\.gpx$/i, '_edited.gpx');
+
+      return res.status(200).json({
+        ok: true,
+        xml: result.xml,
+        summary: result.summary,
+        filename: outputFilename
+      });
     }
-  });
+  } catch (e) {
+    return res.status(400).json({ error: e.message || 'Gagal memproses file.' });
+  }
 };

@@ -324,7 +324,13 @@
       method: 'POST',
       body: formData
     });
-    const data = await res.json();
+    const rawText = await res.text();
+    let data;
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      throw new Error(rawText ? `Server error (${res.status}): ${rawText.slice(0, 140)}` : `Request failed (${res.status})`);
+    }
     if (!res.ok || !data.ok) {
       throw new Error(data.error || `Request failed (${res.status})`);
     }
