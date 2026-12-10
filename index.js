@@ -52,28 +52,66 @@ function getHRFromNode(node) {
 
 function setHRInNode(node, newHR) {
   if (!node || !node.trkpt) return;
-  const extensionsNode = findChildByLocalName(node.trkpt, "extensions");
-  if (!extensionsNode) return;
+  let extensionsNode = findChildByLocalName(node.trkpt, "extensions");
+  if (!extensionsNode) {
+    extensionsNode = {
+      extensions: [
+        {
+          "gpxtpx:TrackPointExtension": [
+            { "gpxtpx:hr": [{ "#text": String(newHR) }] }
+          ]
+        }
+      ]
+    };
+    node.trkpt.push(extensionsNode);
+    return;
+  }
 
   const extKey = getChildKey(extensionsNode, "extensions");
+  if (!Array.isArray(extensionsNode[extKey])) extensionsNode[extKey] = [];
   const extensionsArr = extensionsNode[extKey];
-  if (!Array.isArray(extensionsArr)) return;
 
-  const tpeNode = findChildByLocalName(extensionsArr, "TrackPointExtension");
-  if (!tpeNode) return;
+  let tpeNode = findChildByLocalName(extensionsArr, "TrackPointExtension");
+  if (!tpeNode) {
+    tpeNode = {
+      "gpxtpx:TrackPointExtension": [
+        { "gpxtpx:hr": [{ "#text": String(newHR) }] }
+      ]
+    };
+    extensionsArr.push(tpeNode);
+    return;
+  }
 
   const tpeKey = getChildKey(tpeNode, "TrackPointExtension");
+  if (!Array.isArray(tpeNode[tpeKey])) tpeNode[tpeKey] = [];
   const tpeArr = tpeNode[tpeKey];
-  if (!Array.isArray(tpeArr)) return;
 
-  const hrNode = findChildByLocalName(tpeArr, "hr");
-  if (!hrNode) return;
+  let hrNode = findChildByLocalName(tpeArr, "hr");
+  if (!hrNode) {
+    tpeArr.push({ "gpxtpx:hr": [{ "#text": String(newHR) }] });
+    return;
+  }
 
   const hrKey = getChildKey(hrNode, "hr");
   if (typeof hrNode[hrKey][0] === "object" && hrNode[hrKey][0] !== null) {
     hrNode[hrKey][0]["#text"] = String(newHR);
   } else {
     hrNode[hrKey][0] = String(newHR);
+  }
+}
+
+function ensureGpxTpxNamespace(gpx) {
+  if (!Array.isArray(gpx)) return;
+  for (const node of gpx) {
+    if (node && typeof node === "object" && node.gpx) {
+      if (!node[":@"]) node[":@"] = {};
+      const attrs = node[":@"];
+      const hasTpx = Object.keys(attrs).some((k) => k.startsWith("@_xmlns:") && String(attrs[k]).includes("TrackPointExtension"));
+      if (!hasTpx) {
+        attrs["@_xmlns:gpxtpx"] = "http://www.garmin.com/xmlschemas/TrackPointExtension/v1";
+      }
+      break;
+    }
   }
 }
 
@@ -356,14 +394,9 @@ function phdGPXFromXML(xml, laps) {
     }
   }
 
-  const lapHRValues = normalizedLaps.map((lap, index) => {
-    const originalHRs = lapPointGroups[index]
-      .map((point) => point.originalHR)
-      .filter((hr) => Number.isFinite(hr) && hr > 0);
+  ensureGpxTpxNamespace(gpx);
 
-    return generateLapHR(Number(lap.h), originalHRs.length ? originalHRs : [Number(lap.h)]);
-  });
-
+  // Pass 1: Compute and update new timestamps per lap
   let currentTargetTimeMs = points[0].originalTime;
 
   for (let lapIndex = 0; lapIndex < normalizedLaps.length; lapIndex++) {
@@ -382,16 +415,66 @@ function phdGPXFromXML(xml, laps) {
       const origElapsedInLap = point.originalTime - firstPointOrigTime;
       point._newTime = currentTargetTimeMs + origElapsedInLap * scaleRatio;
 
-      const generatedHR = lapHRValues[lapIndex][ptIdx];
-      if (generatedHR !== undefined) {
-        setHRInNode(point.node, generatedHR);
-      }
-
       const timeNode = point.node.trkpt.find((child) => child && child.time);
       updateTimeNode(timeNode, point._newTime);
     }
 
     currentTargetTimeMs += targetLapDurationMs;
+  }
+
+  // Pass 2: Generate & set HR per lap (pace-correlated when source GPX has no HR)
+  let prevLapEndHr = null;
+  for (let lapIndex = 0; lapIndex < normalizedLaps.length; lapIndex++) {
+    const lap = normalizedLaps[lapIndex];
+    const group = lapPointGroups[lapIndex];
+    if (!group || group.length === 0) continue;
+
+    const targetHr = Number(lap.h);
+    const originalHRs = group
+      .map((point) => point.originalHR)
+      .filter((hr) => Number.isFinite(hr) && hr > 0);
+
+    let lapHrs;
+    if (originalHRs.length > 0) {
+      lapHrs = generateLapHR(targetHr, originalHRs);
+    } else {
+      // Compute smoothed speed (m/s) per point in this lap
+      const winRadius = 8;
+      const speeds = group.map((_, i) => {
+        const a = Math.max(0, i - winRadius);
+        const b = Math.min(group.length - 1, i + winRadius);
+        const dDist = group[b].distance - group[a].distance;
+        const dTimeSec = (group[b]._newTime - group[a]._newTime) / 1000;
+        return dTimeSec > 0 && dDist >= 0 ? dDist / dTimeSec : 0;
+      });
+      const validSpeeds = speeds.filter((s) => s > 0.5 && s < 9);
+      const lapAvgSpeed = validSpeeds.length > 0
+        ? validSpeeds.reduce((sum, s) => sum + s, 0) / validSpeeds.length
+        : 2.5;
+
+      // Map faster speed -> higher HR, slower speed -> lower HR, with smooth cardiac lag (EMA)
+      let emaHr = prevLapEndHr !== null ? prevLapEndHr : targetHr;
+      const emaSeries = speeds.map((spd) => {
+        const speedPct = (spd - lapAvgSpeed) / Math.max(0.2, lapAvgSpeed);
+        const deltaHr = Math.max(-10, Math.min(12, speedPct * 45));
+        const instTarget = Math.max(40, Math.min(220, targetHr + deltaHr));
+        emaHr = emaHr * 0.85 + instTarget * 0.15;
+        return emaHr;
+      });
+
+      lapHrs = generateLapHR(targetHr, emaSeries);
+    }
+
+    for (let ptIdx = 0; ptIdx < group.length; ptIdx++) {
+      const generatedHR = lapHrs[ptIdx];
+      if (generatedHR !== undefined) {
+        setHRInNode(group[ptIdx].node, generatedHR);
+      }
+    }
+
+    if (lapHrs.length > 0) {
+      prevLapEndHr = lapHrs[lapHrs.length - 1];
+    }
   }
 
   const builder = new XMLBuilder({
