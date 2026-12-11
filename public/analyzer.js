@@ -886,7 +886,6 @@
     const activity = state.activities[state.activeIndex];
     if (!activity) return;
 
-    document.getElementById('an-empty-state')?.classList.add('hidden');
     document.getElementById('an-dashboard')?.classList.remove('hidden');
 
     const uploadLabel = document.getElementById('an-upload-btn-label');
@@ -1902,45 +1901,6 @@
       e.target.value = '';
     });
 
-    const dropZone = document.getElementById('an-drop-zone');
-    if (dropZone) {
-      ['dragenter', 'dragover'].forEach((evtName) => {
-        panel.addEventListener(evtName, (e) => {
-          e.preventDefault();
-          dropZone.classList.add('border-sky-500', 'bg-sky-500/5');
-        });
-      });
-
-      ['dragleave', 'drop'].forEach((evtName) => {
-        panel.addEventListener(evtName, (e) => {
-          e.preventDefault();
-          dropZone.classList.remove('border-sky-500', 'bg-sky-500/5');
-        });
-      });
-
-      panel.addEventListener('drop', (e) => {
-        if (e.dataTransfer && e.dataTransfer.files.length > 0) {
-          handleFiles(e.dataTransfer.files);
-        }
-      });
-    }
-
-    document.getElementById('an-btn-sample')?.addEventListener('click', () => {
-      try {
-        const sampleXml = generateSampleGPX();
-        const parsed = parseGPX(sampleXml, 'Morning_Tempo_Run.gpx');
-        state.activities.push(parsed);
-        state.activeIndex = state.activities.length - 1;
-        state.highlightedSplitIdx = null;
-        state.hoverPointIndex = null;
-        state.chartHoverIdx = null;
-        renderDashboard();
-        showToast('Loaded sample run (6.42 km)!', 'success');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    });
-
     document.getElementById('an-activity-selector')?.addEventListener('change', (e) => {
       state.activeIndex = parseInt(e.target.value, 10);
       state.highlightedSplitIdx = null;
@@ -2014,19 +1974,28 @@
       }
     });
 
+    function upsertActivity(parsed) {
+      const existingIdx = state.activities.findIndex((a) => a.fileName === parsed.fileName);
+      if (existingIdx !== -1) {
+        state.activities[existingIdx] = parsed;
+        state.activeIndex = existingIdx;
+      } else {
+        state.activities.push(parsed);
+        state.activeIndex = state.activities.length - 1;
+      }
+      state.highlightedSplitIdx = null;
+      state.hoverPointIndex = null;
+      state.chartHoverIdx = null;
+      document.getElementById('an-map-clear')?.classList.add('hidden');
+      renderDashboard();
+    }
+
     window.addEventListener('powergpx:load-gpx-xml', (e) => {
       const { xml, filename } = e.detail || {};
       if (!xml) return;
       try {
         const parsed = parseGPX(xml, filename || 'Result.gpx');
-        state.activities.push(parsed);
-        state.activeIndex = state.activities.length - 1;
-        state.highlightedSplitIdx = null;
-        state.hoverPointIndex = null;
-        state.chartHoverIdx = null;
-        document.getElementById('an-map-clear')?.classList.add('hidden');
-        renderDashboard();
-        showToast(`Loaded "${parsed.name}" in Run Analyzer`, 'success');
+        upsertActivity(parsed);
       } catch (err) {
         showToast(err.message || 'Failed to load GPX into Run Analyzer.', 'error');
       }
@@ -2038,17 +2007,20 @@
       try {
         const buf = await blob.arrayBuffer();
         const parsed = parseFIT(buf, filename || 'Result.fit');
-        state.activities.push(parsed);
-        state.activeIndex = state.activities.length - 1;
-        state.highlightedSplitIdx = null;
-        state.hoverPointIndex = null;
-        state.chartHoverIdx = null;
-        document.getElementById('an-map-clear')?.classList.add('hidden');
-        renderDashboard();
-        showToast(`Loaded "${parsed.name}" (.fit) in Run Analyzer`, 'success');
+        upsertActivity(parsed);
       } catch (err) {
         showToast(err.message || 'Failed to load FIT into Run Analyzer.', 'error');
       }
+    });
+
+    window.addEventListener('powergpx:clear-active-file', () => {
+      state.activities = [];
+      state.activeIndex = 0;
+      state.highlightedSplitIdx = null;
+      state.hoverPointIndex = null;
+      state.chartHoverIdx = null;
+      document.getElementById('an-dashboard')?.classList.add('hidden');
+      document.getElementById('an-activity-selector')?.classList.add('hidden');
     });
 
     window.addEventListener('powergpx:theme-changed', () => {
@@ -2073,6 +2045,10 @@
       }, 120);
     });
   }
+
+  window.PowerGPXAnalyzer = {
+    generateSampleGPX
+  };
 
   bindAnalyzerEvents();
 })();

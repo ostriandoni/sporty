@@ -23,7 +23,13 @@
     session: null,
     activeTool: null,
     lastDownload: null,
-    deferredInstallPrompt: null
+    deferredInstallPrompt: null,
+    // Global active file (loaded from landing page)
+    activeFile: null,
+    activeFileMeta: null,
+    originalActiveFile: null,
+    originalActiveFileMeta: null,
+    pendingTool: null
   };
 
   const els = {
@@ -44,6 +50,16 @@
     btnHome: document.getElementById('btn-home'),
     btnBackHome: document.getElementById('btn-back-home'),
     toolSearch: document.getElementById('tool-search'),
+    // Landing page file upload elements
+    landingFileInput: document.getElementById('landing-file-input'),
+    landingDropzone: document.getElementById('landing-dropzone'),
+    landingActiveFile: document.getElementById('landing-active-file'),
+    landingActiveFilename: document.getElementById('landing-active-filename'),
+    landingActiveMeta: document.getElementById('landing-active-meta'),
+    landingRevertFile: document.getElementById('landing-revert-file'),
+    landingClearFile: document.getElementById('landing-clear-file'),
+    landingBtnSample: document.getElementById('landing-btn-sample'),
+    toolsGridHint: document.getElementById('tools-grid-hint'),
     panels: {
       adjust: document.getElementById('panel-adjust'),
       phd: document.getElementById('panel-phd'),
@@ -180,6 +196,27 @@
     }
   }
 
+  const VALID_TOOLS = ['adjust', 'phd', 'merge', 'analyzer', 'replicator', 'basic-editor', 'gpx-to-fit'];
+
+  function isToolCompatible(toolName, isFit) {
+    if (!toolName || !els.panels[toolName]) return false;
+    if (isFit === null || isFit === undefined) return false;
+    if (isFit) {
+      return toolName === 'analyzer' || toolName === 'basic-editor';
+    }
+    return true;
+  }
+
+  function getRequestedToolFromURL() {
+    const params = new URLSearchParams(window.location.search);
+    const paramTool = params.get('tool');
+    if (paramTool && VALID_TOOLS.includes(paramTool)) return paramTool;
+
+    const pathSlug = window.location.pathname.replace(/^\/+|\/+$/g, '');
+    if (pathSlug && VALID_TOOLS.includes(pathSlug)) return pathSlug;
+    return null;
+  }
+
   function renderAuthGate() {
     const loggedIn = Boolean(state.session?.user);
     els.authView.classList.toggle('hidden', loggedIn);
@@ -187,23 +224,54 @@
     if (loggedIn) {
       els.userEmailBadge.textContent = state.session.user.email || 'Authenticated User';
       if (!state.activeTool) {
-        showLanding();
+        const requested = getRequestedToolFromURL();
+        if (requested) {
+          if (!tryOpenToolWithActiveFile(requested, { updateHistory: false })) {
+            showLanding({ updateHistory: true });
+          }
+        } else {
+          showLanding({ updateHistory: false });
+        }
       }
     } else {
       state.activeTool = null;
     }
   }
 
-  function showLanding() {
+  function showLanding(options = {}) {
+    const { updateHistory = true } = options;
     state.activeTool = null;
     els.workspaceView.classList.add('hidden');
     els.landingView.classList.remove('hidden');
     els.resultBox.classList.add('hidden');
+    updateLandingUI();
+
+    if (updateHistory) {
+      const hasToolUrl = window.location.search.includes('tool=') || getRequestedToolFromURL() !== null;
+      if (hasToolUrl) {
+        history.pushState({ tool: null }, '', '/');
+      }
+    }
   }
 
-  function openTool(toolName) {
-    if (!els.panels[toolName]) return;
+  function openTool(toolName, options = {}) {
+    const { updateHistory = true } = options;
+    if (!els.panels[toolName]) return false;
 
+    const isFit = state.activeFile ? state.activeFile.name.toLowerCase().endsWith('.fit') : null;
+    if (!state.activeFile || !isToolCompatible(toolName, isFit)) {
+      state.pendingTool = toolName;
+      showLanding({ updateHistory: true });
+      showToast(
+        state.activeFile
+          ? `This tool needs a GPX file.`
+          : `Upload a GPX or FIT file to use this tool.`,
+        'info'
+      );
+      return false;
+    }
+
+    state.pendingTool = null;
     state.activeTool = toolName;
     els.landingView.classList.add('hidden');
     els.workspaceView.classList.remove('hidden');
@@ -241,7 +309,27 @@
       activePanel.classList.remove('hidden');
     }
 
+    if (updateHistory) {
+      const targetUrl = `/?tool=${encodeURIComponent(toolName)}`;
+      if (window.location.search !== `?tool=${encodeURIComponent(toolName)}`) {
+        history.pushState({ tool: toolName }, '', targetUrl);
+      }
+    }
+
     window.dispatchEvent(new CustomEvent('powergpx:tool-opened', { detail: { toolName } }));
+    return true;
+  }
+
+  function tryOpenToolWithActiveFile(toolName, options = {}) {
+    if (!state.activeFile) {
+      return openTool(toolName, options);
+    }
+    const isFit = state.activeFile.name.toLowerCase().endsWith('.fit');
+    if (!isToolCompatible(toolName, isFit)) {
+      return openTool(toolName, options);
+    }
+    populateToolWithActiveFile(toolName);
+    return openTool(toolName, options);
   }
 
   // Ensure all panels are hidden on initial load
@@ -314,11 +402,379 @@
 
     const btnAnalyze = document.getElementById('btn-analyze-result');
     if (btnAnalyze) {
-      btnAnalyze.classList.toggle('hidden', isFitOutput || !xmlContent);
+      const canAnalyze = isFitOutput ? Boolean(binaryBlob) : Boolean(xmlContent);
+      btnAnalyze.classList.toggle('hidden', !canAnalyze);
     }
+
+    // Add "Set as Active File" button to result box
+    let btnSetActive = document.getElementById('btn-set-active-result');
+    if (!btnSetActive) {
+      btnSetActive = document.createElement('button');
+      btnSetActive.id = 'btn-set-active-result';
+      btnSetActive.type = 'button';
+      btnSetActive.className = 'mt-3 px-4 py-2 rounded-lg text-sm font-medium bg-slate-700 hover:bg-slate-600 text-white transition cursor-pointer';
+      btnSetActive.textContent = '✅ Set as Active File';
+      els.resultBox.appendChild(btnSetActive);
+    }
+    btnSetActive.onclick = async () => {
+      const blob = binaryBlob || new Blob([xmlContent], { type: isFitOutput ? 'application/octet-stream' : 'application/gpx+xml' });
+      const file = new File([blob], filename, { type: blob.type });
+      if (!state.originalActiveFile && state.activeFile) {
+        state.originalActiveFile = state.activeFile;
+        state.originalActiveFileMeta = state.activeFileMeta;
+      }
+      const meta = await loadActiveFileMeta(file);
+      state.activeFileMeta = meta;
+      setActiveFile(file, isFitOutput);
+      showToast('Result set as active file.', 'success');
+    };
 
     els.resultBox.classList.remove('hidden');
     els.resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // ========== ACTIVE FILE MANAGEMENT & INDEXEDDB PERSISTENCE ==========
+  function openActiveFileDB() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+      const req = indexedDB.open('powergpx-active-file-db', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('files')) {
+          db.createObjectStore('files');
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveActiveFileToDB() {
+    try {
+      const db = await openActiveFileDB();
+      const tx = db.transaction('files', 'readwrite');
+      const store = tx.objectStore('files');
+      store.put({
+        file: state.activeFile,
+        meta: state.activeFileMeta,
+        originalFile: state.originalActiveFile,
+        originalMeta: state.originalActiveFileMeta
+      }, 'current');
+    } catch { }
+  }
+
+  async function loadActiveFileFromDB() {
+    try {
+      const db = await openActiveFileDB();
+      return await new Promise((resolve) => {
+        const tx = db.transaction('files', 'readonly');
+        const req = tx.objectStore('files').get('current');
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function clearActiveFileFromDB() {
+    try {
+      const db = await openActiveFileDB();
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').delete('current');
+    } catch { }
+  }
+
+  function updateLandingUI() {
+    const hasFile = Boolean(state.activeFile);
+    const isFit = hasFile ? state.activeFile.name.toLowerCase().endsWith('.fit') : null;
+
+    if (els.landingDropzone) {
+      els.landingDropzone.classList.toggle('hidden', hasFile);
+    }
+
+    if (els.landingActiveFile) {
+      els.landingActiveFile.classList.toggle('hidden', !hasFile);
+    }
+
+    if (hasFile && els.landingActiveFilename && els.landingActiveMeta) {
+      els.landingActiveFilename.textContent = state.activeFile.name;
+      const parts = [];
+      if (state.activeFileMeta) {
+        const m = state.activeFileMeta;
+        if (m.distanceKm) parts.push(`${m.distanceKm.toFixed(2)} km`);
+        if (m.type) parts.push(m.type.charAt(0).toUpperCase() + m.type.slice(1));
+        if (m.startTime) {
+          parts.push(new Date(m.startTime).toLocaleDateString(undefined, {
+            weekday: 'short',
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric'
+          }));
+        }
+      }
+      els.landingActiveMeta.textContent = parts.join(' • ') || (isFit ? 'FIT file' : 'GPX file');
+    }
+
+    if (els.landingRevertFile) {
+      els.landingRevertFile.classList.toggle('hidden', !(hasFile && state.originalActiveFile));
+    }
+
+    if (els.toolsGridHint) {
+      els.toolsGridHint.classList.toggle('hidden', hasFile);
+    }
+
+    // Update all 7 tool cards in #tools-grid
+    document.querySelectorAll('#tools-grid .tool-card').forEach((card) => {
+      const tool = card.getAttribute('data-open-tool');
+      const reasonEl = card.querySelector('.tool-card-reason');
+
+      let disabled = false;
+      let reason = '';
+
+      if (!hasFile) {
+        disabled = true;
+      } else if (!isToolCompatible(tool, isFit)) {
+        disabled = true;
+        reason = 'Needs GPX';
+      }
+
+      card.disabled = disabled;
+      card.setAttribute('aria-disabled', String(disabled));
+      card.tabIndex = disabled ? -1 : 0;
+      card.classList.toggle('opacity-45', disabled);
+      card.classList.toggle('cursor-not-allowed', disabled);
+      card.classList.toggle('cursor-pointer', !disabled);
+      card.classList.toggle('pointer-events-none', disabled);
+
+      if (reasonEl) {
+        reasonEl.textContent = reason;
+        reasonEl.classList.toggle('hidden', !reason);
+      }
+    });
+  }
+
+  function setActiveFile(file, isFit = null) {
+    if (!file) {
+      clearActiveFile();
+      return;
+    }
+
+    state.activeFile = file;
+    updateLandingUI();
+    saveActiveFileToDB();
+  }
+
+  function clearActiveFile() {
+    state.activeFile = null;
+    state.activeFileMeta = null;
+    state.originalActiveFile = null;
+    state.originalActiveFileMeta = null;
+    state.pendingTool = null;
+
+    if (els.landingActiveFilename) els.landingActiveFilename.textContent = '';
+    if (els.landingActiveMeta) els.landingActiveMeta.textContent = '';
+
+    clearActiveFileFromDB();
+    try {
+      localStorage.removeItem('powergpx-active-file-meta');
+    } catch { }
+
+    window.dispatchEvent(new CustomEvent('powergpx:clear-active-file'));
+    updateLandingUI();
+  }
+
+  async function loadActiveFileMeta(file) {
+    // Inspect file to get metadata
+    if (!file) return null;
+
+    const isFit = file.name.toLowerCase().endsWith('.fit');
+
+    try {
+      if (isFit) {
+        const formData = new FormData();
+        formData.append('gpx', file);
+        formData.append('inspectOnly', 'true');
+        const res = await fetch('/api/basic-editor', { method: 'POST', body: formData });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.ok && data.fitInfo) {
+            return {
+              name: data.fitInfo.name || '',
+              type: data.fitInfo.sport || '',
+              creator: data.fitInfo.creator || '',
+              distanceKm: Number(data.fitInfo.totalDistanceKm || 0),
+              startTime: data.fitInfo.earliestTimestamp || null,
+              endTime: data.fitInfo.endTimestamp || null,
+              isFit: true,
+              fitInfo: data.fitInfo
+            };
+          }
+        }
+      } else {
+        // GPX inspection
+        const text = await file.text();
+        const matches = [...text.matchAll(/<time\b[^>]*>([\s\S]*?)<\/time>/gi)];
+        const validTimes = matches.map(m => m[1].trim()).filter(t => !Number.isNaN(Date.parse(t)));
+
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(text, 'application/xml');
+        const trkpts = Array.from(xmlDoc.querySelectorAll('trkpt'));
+        let totalDist = 0, prevLat = null, prevLon = null;
+        for (const pt of trkpts) {
+          const lat = parseFloat(pt.getAttribute('lat'));
+          const lon = parseFloat(pt.getAttribute('lon'));
+          if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+            if (prevLat !== null) {
+              const R = 6371000;
+              const toRad = (d) => (d * Math.PI) / 180;
+              const dLat = toRad(lat - prevLat);
+              const dLon = toRad(lon - prevLon);
+              const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(prevLat)) * Math.cos(toRad(lat)) * Math.sin(dLon / 2) ** 2;
+              totalDist += R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+            }
+            prevLat = lat;
+            prevLon = lon;
+          }
+        }
+
+        const nameEl = xmlDoc.querySelector('trk > name') || xmlDoc.querySelector('metadata > name');
+        const typeEl = xmlDoc.querySelector('trk > type');
+        const creatorAttr = xmlDoc.querySelector('gpx')?.getAttribute('creator');
+
+        return {
+          name: nameEl?.textContent?.trim() || '',
+          type: typeEl?.textContent?.trim() || '',
+          creator: creatorAttr || '',
+          distanceKm: totalDist / 1000,
+          startTime: validTimes[0] || null,
+          endTime: validTimes[validTimes.length - 1] || null,
+          isFit: false,
+          timeCount: validTimes.length
+        };
+      }
+    } catch (err) {
+      console.warn('Failed to load active file meta:', err);
+    }
+    return null;
+  }
+
+  async function handleLandingFileUpload(file) {
+    if (!file) return;
+
+    const isFit = file.name.toLowerCase().endsWith('.fit');
+    showToast(`Loading ${isFit ? 'FIT' : 'GPX'} file...`, 'info');
+
+    // Fresh upload resets any previous "original" backup
+    state.originalActiveFile = null;
+    state.originalActiveFileMeta = null;
+
+    const meta = await loadActiveFileMeta(file);
+    state.activeFileMeta = meta;
+
+    setActiveFile(file, isFit);
+    showToast(`${file.name} loaded as active file.`, 'success');
+
+    if (state.pendingTool) {
+      const pending = state.pendingTool;
+      if (isToolCompatible(pending, isFit)) {
+        tryOpenToolWithActiveFile(pending, { updateHistory: true });
+      } else {
+        state.pendingTool = null;
+        showToast(`${pending} needs a GPX file.`, 'info');
+      }
+    }
+  }
+
+  function populateToolWithActiveFile(toolName) {
+    if (!state.activeFile) {
+      showToast('No active file selected.', 'error');
+      return false;
+    }
+
+    const isFit = state.activeFile.name.toLowerCase().endsWith('.fit');
+    const file = state.activeFile;
+
+    switch (toolName) {
+      case 'basic-editor':
+        // Populate Basic Editor file input
+        if (els.beFile) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          els.beFile.files = dt.files;
+          // Trigger change event to inspect
+          els.beFile.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        break;
+      case 'analyzer':
+        // Run Analyzer - dispatch custom event for analyzer.js to handle
+        if (isFit) {
+          window.dispatchEvent(new CustomEvent('powergpx:load-fit-blob', {
+            detail: { blob: state.activeFile, filename: state.activeFile.name }
+          }));
+        } else {
+          // For GPX, we need to read as text first
+          file.text().then(xml => {
+            window.dispatchEvent(new CustomEvent('powergpx:load-gpx-xml', {
+              detail: { xml, filename: state.activeFile.name }
+            }));
+          });
+        }
+        break;
+      case 'gpx-to-fit':
+        if (els.gfGpxFile) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          els.gfGpxFile.files = dt.files;
+          els.gfGpxFile.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        break;
+      case 'adjust':
+        if (els.adjustFile) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          els.adjustFile.files = dt.files;
+          els.adjustFile.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        break;
+      case 'replicator':
+        if (els.repGpxFile) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          els.repGpxFile.files = dt.files;
+          els.repGpxFile.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        break;
+      case 'phd':
+        if (els.phdGpxFile) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          els.phdGpxFile.files = dt.files;
+          els.phdGpxFile.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        break;
+      case 'merge':
+        // Merge needs 2 files - fill first slot
+        if (els.mergeGpx1) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          els.mergeGpx1.files = dt.files;
+          els.mergeGpx1.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        break;
+    }
+    return true;
+  }
+
+  async function restoreActiveFileFromStorage() {
+    const saved = await loadActiveFileFromDB();
+    if (saved && saved.file) {
+      state.activeFile = saved.file;
+      state.activeFileMeta = saved.meta || null;
+      state.originalActiveFile = saved.originalFile || null;
+      state.originalActiveFileMeta = saved.originalMeta || null;
+    }
+    updateLandingUI();
   }
 
   async function postFormData(endpoint, formData) {
@@ -453,12 +909,86 @@
       if (e.key === 'Escape') setUserMenuOpen(false);
     });
 
-    els.btnHome.addEventListener('click', showLanding);
-    els.btnBackHome.addEventListener('click', showLanding);
+    els.btnHome.addEventListener('click', () => showLanding({ updateHistory: true }));
+    els.btnBackHome.addEventListener('click', () => showLanding({ updateHistory: true }));
 
-    document.querySelectorAll('[data-open-tool]').forEach((btn) => {
-      btn.addEventListener('click', () => openTool(btn.getAttribute('data-open-tool')));
+    window.addEventListener('popstate', () => {
+      const requested = getRequestedToolFromURL();
+      if (requested) {
+        tryOpenToolWithActiveFile(requested, { updateHistory: false });
+      } else {
+        showLanding({ updateHistory: false });
+      }
     });
+
+    document.querySelectorAll('#tools-grid [data-open-tool]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled || btn.getAttribute('aria-disabled') === 'true') return;
+        const toolName = btn.getAttribute('data-open-tool');
+        tryOpenToolWithActiveFile(toolName, { updateHistory: true });
+      });
+    });
+
+    // Landing page file upload handlers
+    if (els.landingFileInput) {
+      els.landingFileInput.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (file) {
+          await handleLandingFileUpload(file);
+        }
+        e.target.value = '';
+      });
+    }
+
+    if (els.landingBtnSample) {
+      els.landingBtnSample.addEventListener('click', async () => {
+        const sampleXml = window.PowerGPXAnalyzer?.generateSampleGPX?.();
+        if (!sampleXml) {
+          return showToast('Sample run generator unavailable.', 'error');
+        }
+        const sampleFile = new File([sampleXml], 'Morning_Tempo_Run.gpx', { type: 'application/gpx+xml' });
+        await handleLandingFileUpload(sampleFile);
+      });
+    }
+
+    if (els.landingRevertFile) {
+      els.landingRevertFile.addEventListener('click', () => {
+        if (!state.originalActiveFile) return;
+        state.activeFile = state.originalActiveFile;
+        state.activeFileMeta = state.originalActiveFileMeta;
+        state.originalActiveFile = null;
+        state.originalActiveFileMeta = null;
+        setActiveFile(state.activeFile);
+        showToast('Reverted to original active file.', 'info');
+      });
+    }
+
+    if (els.landingDropzone) {
+      els.landingDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        els.landingDropzone.classList.add('border-sky-500', 'bg-sky-50', 'dark:bg-sky-900/20');
+      });
+      els.landingDropzone.addEventListener('dragleave', () => {
+        els.landingDropzone.classList.remove('border-sky-500', 'bg-sky-50', 'dark:bg-sky-900/20');
+      });
+      els.landingDropzone.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        els.landingDropzone.classList.remove('border-sky-500', 'bg-sky-50', 'dark:bg-sky-900/20');
+        const file = e.dataTransfer.files?.[0];
+        if (file) {
+          els.landingFileInput.files = e.dataTransfer.files;
+          await handleLandingFileUpload(file);
+        }
+      });
+    }
+
+    if (els.landingClearFile) {
+      els.landingClearFile.addEventListener('click', () => {
+        clearActiveFile();
+        if (els.landingFileInput) els.landingFileInput.value = '';
+        showToast('Active file cleared.', 'info');
+      });
+    }
 
     els.toolSearch.addEventListener('input', () => {
       const q = els.toolSearch.value.trim().toLowerCase();
@@ -1323,6 +1853,9 @@
     initTheme();
     els.phdLapsJson.value = JSON.stringify(SAMPLE_LAPS, null, 2);
     bindEvents();
+
+    // Restore active file metadata from localStorage
+    await restoreActiveFileFromStorage();
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => { });

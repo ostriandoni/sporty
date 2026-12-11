@@ -282,6 +282,93 @@
           </div>
         </div>
 
+        <!-- Global File Upload / Dropzone on Landing Page -->
+        <div id="landing-dropzone"
+          class="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-ptcard p-6 sm:p-8 text-center transition-all duration-200 hover:border-sky-500 shadow-sm dark:shadow-none">
+          <input id="landing-file-input" type="file"
+            accept=".gpx,.fit,application/gpx+xml,text/xml,application/octet-stream" multiple class="hidden" />
+          <div class="max-w-2xl mx-auto flex flex-col items-center">
+            <div
+              class="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-500/30 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-4">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+            </div>
+            <h3 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">
+              Drop your <span class="text-sky-600 dark:text-sky-400 font-mono">.gpx</span> or <span
+                class="text-sky-600 dark:text-sky-400 font-mono">.fit</span> running file here
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
+              Supports GPX &amp; FIT files from <strong class="text-slate-700 dark:text-slate-200">Strava, Garmin,
+                Coros,
+                Zepp/Amazfit, Huawei
+                Health, &amp; Apple Watch</strong>. All data is processed locally in your browser.
+            </p>
+            <div class="flex flex-wrap items-center justify-center gap-3 mb-4">
+              <label for="landing-file-input"
+                class="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-sky-600 hover:bg-sky-500 text-white transition">
+                Select GPX / FIT File
+              </label>
+              <button id="landing-btn-sample" type="button"
+                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+                Try Sample Run (6.42 km)
+              </button>
+            </div>
+            <div
+              class="mt-5 pt-4 border-t border-slate-200 dark:border-ptborder w-full grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-500 dark:text-slate-400">
+              <div class="flex flex-col items-center gap-0.5">
+                <span class="font-semibold text-slate-800 dark:text-slate-200">Accurate KM Splits</span>
+                <span>Distance &amp; pace interpolation</span>
+              </div>
+              <div class="flex flex-col items-center gap-0.5">
+                <span class="font-semibold text-slate-800 dark:text-slate-200">Heart Rate &amp; Elevation</span>
+                <span>Supports ns3:hr &amp; gpxtpx tags</span>
+              </div>
+              <div class="flex flex-col items-center gap-0.5">
+                <span class="font-semibold text-slate-800 dark:text-slate-200">Quick Copy Exports</span>
+                <span>Markdown, JSON, &amp; CSV</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Active File Bar (shows when file is loaded) -->
+        <div id="landing-active-file"
+          class="hidden bg-sky-50/80 dark:bg-sky-900/25 border border-sky-500/30 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm dark:shadow-none">
+          <div class="flex items-center gap-3 min-w-0">
+            <div
+              class="w-10 h-10 shrink-0 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-600 dark:text-sky-400">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div id="landing-active-filename" class="font-semibold text-slate-900 dark:text-white text-sm truncate"></div>
+              <div id="landing-active-meta" class="text-xs text-slate-500 dark:text-slate-400 truncate"></div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <label for="landing-file-input"
+              class="cursor-pointer px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition">
+              Change file
+            </label>
+            <button id="landing-revert-file" type="button"
+              class="hidden px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 transition cursor-pointer">
+              Revert to original
+            </button>
+            <button id="landing-clear-file" type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 border border-rose-300 dark:border-rose-600 transition cursor-pointer">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <p id="tools-grid-hint" class="text-xs font-medium text-slate-500 dark:text-slate-400">
+          Upload a GPX or FIT file to use these tools
+        </p>
+
         <!-- Clean PowerToys Icon Cards Grid (1 icon per card, no toggle, no description, no link) -->
         <div id="tools-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <button type="button" data-open-tool="adjust"
@@ -294,10 +381,13 @@
               <h3
                 class="font-bold text-base text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition truncate">
                 Time Adjust</h3>
-              <span
-                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                1 GPX File
-              </span>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  1 GPX File
+                </span>
+                <span class="tool-card-reason hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"></span>
+              </div>
             </div>
           </button>
 
@@ -313,10 +403,13 @@
                 Pace x Heart Rate
                 x Distance
               </h3>
-              <span
-                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                Laps File
-              </span>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  Laps File
+                </span>
+                <span class="tool-card-reason hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"></span>
+              </div>
             </div>
           </button>
 
@@ -330,10 +423,13 @@
               <h3
                 class="font-bold text-base text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition truncate">
                 GPX Stitcher</h3>
-              <span
-                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                2 GPX Files
-              </span>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  2 GPX Files
+                </span>
+                <span class="tool-card-reason hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"></span>
+              </div>
             </div>
           </button>
 
@@ -347,10 +443,13 @@
               <h3
                 class="font-bold text-base text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition truncate">
                 Run Analyzer</h3>
-              <span
-                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                Splits &amp; Telemetry
-              </span>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  Splits &amp; Telemetry
+                </span>
+                <span class="tool-card-reason hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"></span>
+              </div>
             </div>
           </button>
 
@@ -364,10 +463,13 @@
               <h3
                 class="font-bold text-base text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition truncate">
                 Lap Replicator</h3>
-              <span
-                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                1 GPX → N Laps
-              </span>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  1 GPX → N Laps
+                </span>
+                <span class="tool-card-reason hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"></span>
+              </div>
             </div>
           </button>
 
@@ -381,10 +483,13 @@
               <h3
                 class="font-bold text-base text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition truncate">
                 Basic Editor</h3>
-              <span
-                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                Edit Tags, Trim, Creator
-              </span>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  Edit Tags, Trim, Creator
+                </span>
+                <span class="tool-card-reason hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"></span>
+              </div>
             </div>
           </button>
 
@@ -398,10 +503,13 @@
               <h3
                 class="font-bold text-base text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition truncate">
                 GPX to FIT Converter</h3>
-              <span
-                class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                GPX → FIT
-              </span>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  GPX → FIT
+                </span>
+                <span class="tool-card-reason hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"></span>
+              </div>
             </div>
           </button>
         </div>
@@ -599,57 +707,6 @@
               </label>
               <input id="an-file-input" type="file"
                 accept=".gpx,.fit,application/gpx+xml,text/xml,application/octet-stream" multiple class="hidden" />
-            </div>
-          </div>
-
-          <!-- Empty / Dropzone State -->
-          <div id="an-empty-state">
-            <div id="an-drop-zone"
-              class="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-ptcard p-8 sm:p-12 text-center transition-all duration-200 hover:border-sky-500 shadow-sm dark:shadow-none">
-              <div class="max-w-xl mx-auto flex flex-col items-center">
-                <div
-                  class="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-500/30 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-4">
-                  <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                      d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                  </svg>
-                </div>
-                <h3 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">
-                  Drop your <span class="text-sky-600 dark:text-sky-400 font-mono">.gpx</span> or <span
-                    class="text-sky-600 dark:text-sky-400 font-mono">.fit</span> running file here
-                </h3>
-                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
-                  Supports GPX &amp; FIT files from <strong class="text-slate-700 dark:text-slate-200">Strava, Garmin,
-                    Coros,
-                    Zepp/Amazfit, Huawei
-                    Health, &amp; Apple Watch</strong>. All data is processed locally in your browser.
-                </p>
-                <div class="flex flex-wrap items-center justify-center gap-3">
-                  <label for="an-file-input"
-                    class="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-sky-600 hover:bg-sky-500 text-white transition">
-                    Select GPX / FIT File
-                  </label>
-                  <button id="an-btn-sample" type="button"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
-                    Try Sample Run (6.42 km)
-                  </button>
-                </div>
-                <div
-                  class="mt-7 pt-5 border-t border-slate-200 dark:border-ptborder w-full grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-500 dark:text-slate-400">
-                  <div class="flex flex-col items-center gap-0.5">
-                    <span class="font-semibold text-slate-800 dark:text-slate-200">Accurate KM Splits</span>
-                    <span>Distance &amp; pace interpolation</span>
-                  </div>
-                  <div class="flex flex-col items-center gap-0.5">
-                    <span class="font-semibold text-slate-800 dark:text-slate-200">Heart Rate &amp; Elevation</span>
-                    <span>Supports ns3:hr &amp; gpxtpx tags</span>
-                  </div>
-                  <div class="flex flex-col items-center gap-0.5">
-                    <span class="font-semibold text-slate-800 dark:text-slate-200">Quick Copy Exports</span>
-                    <span>Markdown, JSON, &amp; CSV</span>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
 
