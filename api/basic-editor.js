@@ -1,7 +1,15 @@
 const fs = require('fs');
 const { IncomingForm } = require('formidable');
 const { XMLParser, XMLBuilder } = require('fast-xml-parser');
-const { Decoder, Stream, Encoder } = require('@garmin/fitsdk');
+
+// @garmin/fitsdk is ESM-only - use dynamic import
+let fitsdk = null;
+async function getFitSDK() {
+  if (!fitsdk) {
+    fitsdk = await import('@garmin/fitsdk');
+  }
+  return fitsdk;
+}
 
 function haversine(lat1, lon1, lat2, lon2) {
   const R = 6371000;
@@ -339,7 +347,8 @@ function editGPXFromXML(xml, options) {
 // FIT DECODER & EDITOR (Using @garmin/fitsdk Decoder for exact endianness & scale)
 // ============================================================================
 
-function decodeFitWithSdk(fitBuffer) {
+async function decodeFitWithSdk(fitBuffer) {
+  const { Stream, Decoder } = await getFitSDK();
   const stream = Stream.fromBuffer(fitBuffer);
   const decoder = new Decoder(stream);
 
@@ -364,8 +373,8 @@ function decodeFitWithSdk(fitBuffer) {
   return messages;
 }
 
-function inspectFITFile(fitBuffer) {
-  const messages = decodeFitWithSdk(fitBuffer);
+async function inspectFITFile(fitBuffer) {
+  const messages = await decodeFitWithSdk(fitBuffer);
 
   const records = messages.recordMesgs || [];
   const sessions = messages.sessionMesgs || [];
@@ -434,8 +443,8 @@ function sanitizeMesgForEncoder(mesgNum, rawObj) {
   return clean;
 }
 
-function editFITFile(fitBuffer, options) {
-  const messages = decodeFitWithSdk(fitBuffer);
+async function editFITFile(fitBuffer, options) {
+  const messages = await decodeFitWithSdk(fitBuffer);
 
   const fileIds = (messages.fileIdMesgs || []).map((m) => sanitizeMesgForEncoder(0, m));
   const sports = (messages.sportMesgs || []).map((m) => sanitizeMesgForEncoder(12, m));
@@ -706,6 +715,7 @@ function editFITFile(fitBuffer, options) {
   }
 
   // Write all messages in valid FIT sequence
+  const { Encoder } = await getFitSDK();
   const encoder = new Encoder();
   const orderedMessages = [
     ...fileIds,
@@ -770,6 +780,11 @@ module.exports = async (req, res) => {
       });
     });
 
+    // Pre-load FIT SDK if needed (helps with cold starts)
+    if (req.headers['content-type']?.includes('fit')) {
+      getFitSDK().catch(() => {});
+    }
+
     const fileObj = Array.isArray(files.gpx) ? files.gpx[0] : files.gpx;
     if (!fileObj || !fileObj.filepath) {
       return res.status(400).json({ error: 'File GPX/FIT wajib diunggah.' });
@@ -801,10 +816,14 @@ module.exports = async (req, res) => {
     }
 
     if (isFit) {
-      const hasAnyEditOption = Object.keys(options).length > 0;
+      // Trim distance not supported for FIT files - remove from options to avoid errors
+      const fitOptions = { ...options };
+      delete fitOptions.trimDistanceKm;
+
+      const hasAnyEditOption = Object.keys(fitOptions).length > 0;
 
       if (inspectOnly || !hasAnyEditOption) {
-        const fitInfo = inspectFITFile(fileBuffer);
+        const fitInfo = await inspectFITFile(fileBuffer);
         return res.status(200).json({
           ok: true,
           isFit: true,
@@ -813,7 +832,7 @@ module.exports = async (req, res) => {
         });
       }
 
-      const modifiedBuffer = editFITFile(fileBuffer, options);
+      const modifiedBuffer = await editFITFile(fileBuffer, fitOptions);
       const outputFilename = originalFilename.replace(/\.fit$/i, '_edited.fit');
 
       res.status(200);
