@@ -956,6 +956,10 @@
         beOriginalValues = { name: '', type: '', creator: '', totalDistanceKm: 0, startTime: null, isFit: false };
         applyDetectedMetadataToForm(beOriginalValues);
         if (els.beDistanceHint) els.beDistanceHint.textContent = 'Upload a GPX or FIT file to see total distance';
+        // Show Trim Distance section when no file selected (default to GPX mode)
+        if (els.beTrimSection) {
+          els.beTrimSection.classList.remove('hidden');
+        }
         return;
       }
 
@@ -995,6 +999,11 @@
           els.beFileMeta.textContent = isFit
             ? `${info.name} (${info.sizeKb} KB) • FIT activity`
             : `${info.name} (${info.sizeKb} KB) • ${info.timeCount} time points`;
+        }
+
+        // Hide Trim Distance section for FIT files (not supported)
+        if (els.beTrimSection) {
+          els.beTrimSection.classList.toggle('hidden', isFit);
         }
       } catch (err) {
         if (els.beFileMeta) els.beFileMeta.textContent = `${file.name} (error: ${err.message})`;
@@ -1081,7 +1090,8 @@
       const trimDistance = trimCustom || trimPreset;
       const maxDistance = beOriginalValues.totalDistanceKm;
 
-      if (trimDistance && maxDistance > 0 && trimDistance >= maxDistance) {
+      // Trim distance validation only applies to GPX files (FIT trim not supported)
+      if (!isFit && trimDistance && maxDistance > 0 && trimDistance >= maxDistance) {
         return showToast(`Trim distance (${trimDistance} km) cannot exceed total distance (${maxDistance.toFixed(2)} km).`, 'error');
       }
 
@@ -1097,7 +1107,7 @@
         if (name) fd.append('name', name);
         if (type) fd.append('type', type);
         if (creator) fd.append('creator', creator);
-        if (trimDistance) fd.append('trimDistanceKm', String(trimDistance));
+        if (!isFit && trimDistance) fd.append('trimDistanceKm', String(trimDistance));
         if (newStartTime) {
           fd.append('newStartTime', newStartTime);
           fd.append('fitNewStartTime', newStartTime); // backward-compatible dengan backend lama
