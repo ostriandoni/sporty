@@ -319,6 +319,30 @@ function editGPXFromXML(xml, options) {
     replaceTrackPointsInTrk(gpx);
   }
 
+  // 5. Remove elevation (<ele>) tags if requested
+  if (options.removeEle) {
+    function removeEleTags(nodes) {
+      if (!Array.isArray(nodes)) return;
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        const node = nodes[i];
+        if (!node || typeof node !== 'object') continue;
+        // Check if this node is an ele element (has 'ele' as a key)
+        if (Object.prototype.hasOwnProperty.call(node, 'ele')) {
+          // Remove this element from the array
+          nodes.splice(i, 1);
+          continue;
+        }
+        // Recurse into child arrays
+        for (const key of Object.keys(node)) {
+          if (key !== ':@' && Array.isArray(node[key])) {
+            removeEleTags(node[key]);
+          }
+        }
+      }
+    }
+    removeEleTags(gpx);
+  }
+
   const builder = new XMLBuilder({
     preserveOrder: true,
     ignoreAttributes: false,
@@ -337,6 +361,8 @@ function editGPXFromXML(xml, options) {
         : Number(totalDistanceKm.toFixed(2)),
       ...(options.name !== undefined && { name: options.name }),
       ...(options.type !== undefined && { type: options.type }),
+      ...(options.creator !== undefined && { creator: options.creator }),
+      ...(options.removeEle && { removedElevation: true }),
       ...(options.creator !== undefined && { creator: options.creator }),
       ...(options.newStartTime && { newStartTime: options.newStartTime })
     }
@@ -802,6 +828,7 @@ module.exports = async (req, res) => {
     const creator = getField('creator');
     const trimDistanceKm = getField('trimDistanceKm');
     const newStartTime = getField('newStartTime') || getField('fitNewStartTime');
+    const removeEle = getField('removeEle') === 'true';
 
     const options = {};
     if (name !== undefined && name !== '') options.name = name;
@@ -813,6 +840,9 @@ module.exports = async (req, res) => {
     }
     if (newStartTime !== undefined && newStartTime !== '') {
       options.newStartTime = newStartTime;
+    }
+    if (removeEle) {
+      options.removeEle = true;
     }
 
     if (isFit) {

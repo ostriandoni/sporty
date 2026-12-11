@@ -104,6 +104,8 @@
     beTagsSection: document.getElementById('be-tags-section') || document.getElementById('be-gpx-tags-section'),
     beTrimSection: document.getElementById('be-trim-section'),
     beCreatorSection: document.getElementById('be-creator-section'),
+    beElevationSection: document.getElementById('be-elevation-section'),
+    beRemoveEle: document.getElementById('be-remove-ele'),
 
     // GPX to FIT Converter
     formGpxToFit: document.getElementById('form-gpx-to-fit'),
@@ -956,9 +958,12 @@
         beOriginalValues = { name: '', type: '', creator: '', totalDistanceKm: 0, startTime: null, isFit: false };
         applyDetectedMetadataToForm(beOriginalValues);
         if (els.beDistanceHint) els.beDistanceHint.textContent = 'Upload a GPX or FIT file to see total distance';
-        // Show Trim Distance section when no file selected (default to GPX mode)
+        // Show Trim Distance and Elevation sections when no file selected (default to GPX mode)
         if (els.beTrimSection) {
           els.beTrimSection.classList.remove('hidden');
+        }
+        if (els.beElevationSection) {
+          els.beElevationSection.classList.remove('hidden');
         }
         return;
       }
@@ -1001,9 +1006,12 @@
             : `${info.name} (${info.sizeKb} KB) • ${info.timeCount} time points`;
         }
 
-        // Hide Trim Distance section for FIT files (not supported)
+        // Hide Trim Distance and Elevation sections for FIT files (not supported)
         if (els.beTrimSection) {
           els.beTrimSection.classList.toggle('hidden', isFit);
+        }
+        if (els.beElevationSection) {
+          els.beElevationSection.classList.toggle('hidden', isFit);
         }
       } catch (err) {
         if (els.beFileMeta) els.beFileMeta.textContent = `${file.name} (error: ${err.message})`;
@@ -1099,6 +1107,7 @@
       const type = els.beType.value.trim();
       const creator = els.beCreatorCustom.value.trim() || els.beCreatorSelect.value.trim();
       const newStartTime = els.beNewStart.value;
+      const removeEle = els.beRemoveEle?.checked || false;
 
       try {
         showToast(`Applying Basic Editor changes to ${isFit ? 'FIT' : 'GPX'}...`, 'info');
@@ -1112,6 +1121,7 @@
           fd.append('newStartTime', newStartTime);
           fd.append('fitNewStartTime', newStartTime); // backward-compatible dengan backend lama
         }
+        if (!isFit && removeEle) fd.append('removeEle', 'true');
 
         if (isFit) {
           const res = await fetch('/api/basic-editor', {
