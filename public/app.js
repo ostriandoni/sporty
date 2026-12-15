@@ -359,12 +359,12 @@
   }
 
   async function updateMergePreview() {
-    const f1 = els.mergeGpx1.files?.[0];
+    const f1 = els.mergeGpx1?.files?.[0] || state.activeFile;
     const f2 = els.mergeGpx2.files?.[0];
 
     if (f1) {
       const info1 = await inspectGPXFile(f1);
-      els.mergeGpx1Preview.textContent = `Points: ${info1.timeCount} | End: ${info1.endTime || 'N/A'}`;
+      els.mergeGpx1Preview.textContent = `${info1.name} • Points: ${info1.timeCount} | End: ${info1.endTime || 'N/A'}`;
     } else {
       els.mergeGpx1Preview.textContent = '';
     }
@@ -1000,15 +1000,17 @@
 
     // Adjust events
     els.adjustFile.addEventListener('change', async () => {
-      const info = await inspectGPXFile(els.adjustFile.files?.[0]);
+      const file = els.adjustFile.files?.[0];
+      const info = await inspectGPXFile(file);
       els.adjustFileMeta.textContent = info
         ? `${info.name} (${info.sizeKb} KB) • ${info.timeCount} time points`
         : '';
+      if (file) setActiveFile(file, false);
     });
 
     els.formAdjust.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const file = els.adjustFile.files?.[0];
+      const file = els.adjustFile?.files?.[0] || state.activeFile;
       if (!file) return showToast('Please select a GPX file first.', 'error');
 
       try {
@@ -1026,10 +1028,12 @@
 
     // PHD Unified events
     els.phdGpxFile.addEventListener('change', async () => {
-      const info = await inspectGPXFile(els.phdGpxFile.files?.[0]);
+      const file = els.phdGpxFile.files?.[0];
+      const info = await inspectGPXFile(file);
       els.phdGpxMeta.textContent = info
         ? `${info.name} (${info.sizeKb} KB) • ${info.timeCount} time points`
         : '';
+      if (file) setActiveFile(file, false);
     });
 
     els.phdLapsFile.addEventListener('change', async () => {
@@ -1078,7 +1082,7 @@
 
     els.formPhd.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const gpxFile = els.phdGpxFile.files?.[0];
+      const gpxFile = els.phdGpxFile?.files?.[0] || state.activeFile;
       if (!gpxFile) return showToast('Please select a GPX file first.', 'error');
 
       try {
@@ -1101,14 +1105,22 @@
     });
 
     // Merge / Stitcher events
-    els.mergeGpx1.addEventListener('change', updateMergePreview);
-    els.mergeGpx2.addEventListener('change', updateMergePreview);
+    els.mergeGpx1.addEventListener('change', () => {
+      updateMergePreview();
+      const file = els.mergeGpx1.files?.[0];
+      if (file) setActiveFile(file, false);
+    });
+    els.mergeGpx2.addEventListener('change', () => {
+      updateMergePreview();
+      const file = els.mergeGpx2.files?.[0];
+      if (file) setActiveFile(file, false);
+    });
 
     els.formMerge.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const f1 = els.mergeGpx1.files?.[0];
+      const f1 = els.mergeGpx1?.files?.[0] || state.activeFile;
       const f2 = els.mergeGpx2.files?.[0];
-      if (!f1 || !f2) return showToast('Please upload both GPX 1 and GPX 2.', 'error');
+      if (!f1 || !f2) return showToast('Please upload GPX File 2 to stitch.', 'error');
 
       try {
         showToast('Stitching GPX 1 & GPX 2...', 'info');
@@ -1336,6 +1348,7 @@
           els.repGpxMeta.textContent = `${file.name} • ${distKm.toFixed(2)} km • ${trkpts.length} pts • Orig Pace ${repDefaultPace}/km • Orig HR ${hrCount > 0 ? repDefaultHr + ' bpm' : 'N/A'}`;
         }
         renderReplicatorRows(els.repLapCount?.value || 3, true);
+        setActiveFile(file, false);
       } catch {
         if (els.repGpxMeta) els.repGpxMeta.textContent = file.name;
       }
@@ -1543,6 +1556,8 @@
         if (els.beElevationSection) {
           els.beElevationSection.classList.toggle('hidden', isFit);
         }
+        // Set as global active file
+        setActiveFile(file, isFit);
       } catch (err) {
         if (els.beFileMeta) els.beFileMeta.textContent = `${file.name} (error: ${err.message})`;
         showToast(`Failed to inspect ${isFit ? 'FIT' : 'GPX'} file: ` + err.message, 'error');
@@ -1783,6 +1798,7 @@
         }
 
         els.gfGpxMeta.textContent = `${file.name} • ${distKm.toFixed(2)} km • ${trkpts.length} pts • ${timeCount} time pts • Avg HR: ${avgHr || 'N/A'} bpm`;
+        setActiveFile(file, false);
       } catch {
         els.gfGpxMeta.textContent = file.name;
       }

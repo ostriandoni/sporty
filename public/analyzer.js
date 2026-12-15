@@ -1691,6 +1691,8 @@
         state.activities.push(parsed);
         state.activeIndex = state.activities.length - 1;
         loadedCount++;
+        // Set as global active file for cross-tool access
+        if (window.setActiveFile) window.setActiveFile(file, isFit);
       } catch (err) {
         showToast(`Error (${file.name}): ${err.message}`, 'error');
       }
