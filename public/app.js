@@ -156,14 +156,19 @@
 
   function setAuthMode(mode) {
     state.authMode = mode;
+    const activeTabCls = 'py-1.5 text-[13px] font-medium rounded-[6px] bg-white dark:bg-[#18191a] text-slate-900 dark:text-rc-ink border border-slate-200 dark:border-white/10 shadow-sm transition cursor-pointer';
+    const inactiveTabCls = 'py-1.5 text-[13px] font-medium rounded-[6px] text-slate-500 dark:text-rc-mute hover:text-slate-900 dark:hover:text-rc-ink border border-transparent transition cursor-pointer';
+
     if (mode === 'login') {
-      els.tabLogin.className = 'py-2 text-sm font-medium rounded-lg bg-sky-600 text-white transition cursor-pointer';
-      els.tabRegister.className = 'py-2 text-sm font-medium rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer';
+      els.tabLogin.className = activeTabCls;
+      els.tabRegister.className = inactiveTabCls;
       els.authSubmitBtn.textContent = 'Sign In';
+      els.authPassword.setAttribute('autocomplete', 'current-password');
     } else {
-      els.tabRegister.className = 'py-2 text-sm font-medium rounded-lg bg-sky-600 text-white transition cursor-pointer';
-      els.tabLogin.className = 'py-2 text-sm font-medium rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer';
+      els.tabRegister.className = activeTabCls;
+      els.tabLogin.className = inactiveTabCls;
       els.authSubmitBtn.textContent = 'Create Account';
+      els.authPassword.setAttribute('autocomplete', 'new-password');
     }
   }
 
@@ -176,7 +181,7 @@
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', isDark ? '#0b1120' : '#f8fafc');
+      metaTheme.setAttribute('content', isDark ? '#07080a' : '#f8fafc');
     }
     try {
       localStorage.setItem('powergpx-theme', isDark ? 'dark' : 'light');
@@ -966,14 +971,14 @@
     if (els.landingDropzone) {
       els.landingDropzone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        els.landingDropzone.classList.add('border-sky-500', 'bg-sky-50', 'dark:bg-sky-900/20');
+        els.landingDropzone.classList.add('border-slate-500', 'dark:border-white/40', 'bg-slate-100', 'dark:bg-rc-elevated');
       });
       els.landingDropzone.addEventListener('dragleave', () => {
-        els.landingDropzone.classList.remove('border-sky-500', 'bg-sky-50', 'dark:bg-sky-900/20');
+        els.landingDropzone.classList.remove('border-slate-500', 'dark:border-white/40', 'bg-slate-100', 'dark:bg-rc-elevated');
       });
       els.landingDropzone.addEventListener('drop', async (e) => {
         e.preventDefault();
-        els.landingDropzone.classList.remove('border-sky-500', 'bg-sky-50', 'dark:bg-sky-900/20');
+        els.landingDropzone.classList.remove('border-slate-500', 'dark:border-white/40', 'bg-slate-100', 'dark:bg-rc-elevated');
         const file = e.dataTransfer.files?.[0];
         if (file) {
           els.landingFileInput.files = e.dataTransfer.files;
