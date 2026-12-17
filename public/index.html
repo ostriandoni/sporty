@@ -107,6 +107,26 @@
     html.dark select {
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='2' stroke='%23cbd5e1'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19.5 8.25l-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
     }
+
+    .gpx-checkerboard {
+      background-color: #e5e7eb;
+      background-image:
+        linear-gradient(45deg, #d1d5db 25%, transparent 25%),
+        linear-gradient(-45deg, #d1d5db 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #d1d5db 75%),
+        linear-gradient(-45deg, transparent 75%, #d1d5db 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+    }
+
+    html.dark .gpx-checkerboard {
+      background-color: #16181c;
+      background-image:
+        linear-gradient(45deg, #1f2228 25%, transparent 25%),
+        linear-gradient(-45deg, #1f2228 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1f2228 75%),
+        linear-gradient(-45deg, transparent 75%, #1f2228 75%);
+    }
   </style>
 
   <!-- JSON-LD Structured Data -->
@@ -541,6 +561,26 @@
                 <span
                   class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
                   GPX → FIT
+                </span>
+                <span class="tool-card-reason hidden text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30"></span>
+              </div>
+            </div>
+          </button>
+
+          <button type="button" data-open-tool="gpx-to-image"
+            class="tool-card bg-white dark:bg-rc-surface hover:bg-slate-50 dark:hover:bg-rc-elevated border border-slate-200 dark:border-rc-hairline hover:border-slate-300 dark:hover:border-white/20 rounded-[10px] p-4 flex items-center gap-3.5 text-left shadow-sm dark:shadow-none transition group cursor-pointer">
+            <div
+              class="w-11 h-11 shrink-0 rounded-[8px] bg-rose-500/15 dark:bg-rc-red/15 border border-rose-500/25 dark:border-rc-red/30 flex items-center justify-center text-xl group-hover:scale-105 transition">
+              🖼️
+            </div>
+            <div class="min-w-0">
+              <h3
+                class="font-medium text-sm text-slate-900 dark:text-rc-ink group-hover:text-black dark:group-hover:text-white transition truncate">
+                GPX to Image</h3>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
+                  Transparent PNG
                 </span>
                 <span class="tool-card-reason hidden text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30"></span>
               </div>
@@ -1497,6 +1537,147 @@
           </form>
         </div>
 
+        <!-- PANEL 8: GPX TO IMAGE -->
+        <div id="panel-gpx-to-image"
+          class="tool-panel hidden bg-white dark:bg-rc-surface border border-slate-200 dark:border-rc-hairline rounded-[10px] p-6 sm:p-8 space-y-6 shadow-sm dark:shadow-none">
+          <div class="text-center max-w-xl mx-auto space-y-2">
+            <h2 class="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-slate-900 dark:text-rc-ink">GPX to Image</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-rc-mute leading-relaxed">
+              Create a route image for Instagram, TikTok, YouTube, or Facebook. Add your own photo, position and resize the route.
+            </p>
+            <div class="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-rc-ash pt-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <span>Your file never leaves your browser</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 text-xs sm:text-sm">
+            <label for="gti-gpx-file"
+              class="cursor-pointer underline underline-offset-4 text-slate-700 dark:text-rc-body hover:text-slate-900 dark:hover:text-white transition">
+              Change file
+            </label>
+            <input id="gti-gpx-file" type="file" accept=".gpx,application/gpx+xml,text/xml" class="hidden" />
+            <span id="gti-filename" class="font-mono text-xs text-slate-500 dark:text-rc-mute truncate max-w-[65%]"></span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Left: Live Preview Canvas -->
+            <div class="lg:col-span-6 space-y-2.5">
+              <div id="gti-preview-frame"
+                class="relative w-full aspect-square rounded-[10px] overflow-hidden border border-slate-200 dark:border-rc-hairline gpx-checkerboard flex items-center justify-center select-none">
+                <canvas id="gti-preview-canvas"
+                  class="w-full h-full object-contain cursor-grab active:cursor-grabbing touch-none"></canvas>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-rc-mute">
+                <span id="gti-canvas-caption">1080 × 1080px with transparent background</span>
+                <button id="gti-reset-transform" type="button"
+                  class="hidden text-xs font-medium text-slate-600 dark:text-rc-blue hover:underline cursor-pointer">
+                  Reset position
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-400 dark:text-rc-ash text-center">
+                Drag route to reposition · Scroll (or pinch) to resize
+              </p>
+            </div>
+
+            <!-- Right: Controls -->
+            <div class="lg:col-span-6 space-y-4">
+              <div class="grid grid-cols-2 gap-3">
+                <!-- Color Picker Popover -->
+                <div class="relative">
+                  <button id="gti-color-btn" type="button" aria-haspopup="true" aria-expanded="false"
+                    class="w-full h-11 px-3.5 rounded-[8px] bg-white dark:bg-rc-elevated border border-slate-300 dark:border-rc-hairline hover:border-slate-400 dark:hover:border-white/25 flex items-center gap-2.5 text-sm text-slate-700 dark:text-rc-body transition cursor-pointer">
+                    <span class="text-slate-500 dark:text-rc-mute">Color:</span>
+                    <span id="gti-color-swatch"
+                      class="w-6 h-6 rounded-full border border-slate-300 dark:border-white/20 shrink-0"
+                      style="background-color: #000000;"></span>
+                  </button>
+
+                  <div id="gti-color-popover"
+                    class="hidden absolute left-0 mt-2 w-64 p-3 rounded-[10px] bg-white dark:bg-rc-surface border border-slate-200 dark:border-rc-hairline shadow-xl dark:shadow-[0_16px_48px_rgba(0,0,0,0.75)] z-40">
+                    <div id="gti-color-grid" class="grid grid-cols-7 gap-2"></div>
+                  </div>
+                </div>
+
+                <!-- Thickness Dropdown -->
+                <div class="relative">
+                  <button id="gti-thickness-btn" type="button" aria-haspopup="true" aria-expanded="false"
+                    class="w-full h-11 px-3.5 rounded-[8px] bg-white dark:bg-rc-elevated border border-slate-300 dark:border-rc-hairline hover:border-slate-400 dark:hover:border-white/25 flex items-center justify-between gap-2 text-sm font-medium text-slate-900 dark:text-rc-ink transition cursor-pointer">
+                    <span class="flex items-center gap-2.5 min-w-0">
+                      <svg class="w-4 h-4 shrink-0 text-slate-600 dark:text-rc-mute" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <rect x="2" y="3" width="16" height="2" rx="1" />
+                        <rect x="2" y="8.5" width="16" height="3" rx="1" />
+                        <rect x="2" y="14.5" width="16" height="3.5" rx="1" />
+                      </svg>
+                      <span id="gti-thickness-label" class="truncate">Thick</span>
+                    </span>
+                    <svg class="w-4 h-4 shrink-0 text-slate-400 dark:text-rc-mute" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                    </svg>
+                  </button>
+
+                  <div id="gti-thickness-menu"
+                    class="hidden absolute right-0 mt-2 w-full min-w-[160px] py-1.5 rounded-[10px] bg-white dark:bg-rc-surface border border-slate-200 dark:border-rc-hairline shadow-xl dark:shadow-[0_16px_48px_rgba(0,0,0,0.75)] z-40">
+                    <button type="button" data-gti-thickness="thin"
+                      class="gti-thickness-opt w-full px-3.5 py-2 text-left text-sm text-slate-700 dark:text-rc-body hover:bg-slate-100 dark:hover:bg-rc-elevated transition cursor-pointer">
+                      Thin
+                    </button>
+                    <button type="button" data-gti-thickness="medium"
+                      class="gti-thickness-opt w-full px-3.5 py-2 text-left text-sm text-slate-700 dark:text-rc-body hover:bg-slate-100 dark:hover:bg-rc-elevated transition cursor-pointer">
+                      Medium
+                    </button>
+                    <button type="button" data-gti-thickness="thick"
+                      class="gti-thickness-opt w-full px-3.5 py-2 text-left text-sm font-medium text-slate-900 dark:text-rc-ink bg-slate-100/70 dark:bg-rc-elevated hover:bg-slate-100 dark:hover:bg-rc-elevated transition cursor-pointer">
+                      Thick
+                    </button>
+                    <button type="button" data-gti-thickness="extra-thick"
+                      class="gti-thickness-opt w-full px-3.5 py-2 text-left text-sm text-slate-700 dark:text-rc-body hover:bg-slate-100 dark:hover:bg-rc-elevated transition cursor-pointer">
+                      Extra Thick
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- White Outline Checkbox -->
+              <label for="gti-white-outline"
+                class="inline-flex items-center gap-2.5 text-sm text-slate-700 dark:text-rc-body cursor-pointer select-none">
+                <input id="gti-white-outline" type="checkbox" checked
+                  class="w-4 h-4 rounded-[4px] accent-sky-600 dark:accent-rc-blue cursor-pointer" />
+                <span>Add white outline</span>
+              </label>
+
+              <!-- Background Image Upload / Remove -->
+              <div class="space-y-2 pt-1">
+                <input id="gti-bg-file" type="file" accept="image/*" class="hidden" />
+                <div class="flex items-center gap-2">
+                  <label for="gti-bg-file"
+                    class="flex-1 h-11 px-4 rounded-full bg-white dark:bg-rc-elevated border border-slate-300 dark:border-rc-hairline hover:border-slate-400 dark:hover:border-white/25 flex items-center justify-center gap-2 text-sm font-medium text-slate-800 dark:text-rc-ink transition cursor-pointer">
+                    <span>+ Add background image</span>
+                    <svg class="w-4 h-4 text-slate-500 dark:text-rc-mute" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                    </svg>
+                  </label>
+                  <button id="gti-remove-bg-btn" type="button" title="Remove background image"
+                    class="hidden h-11 px-3.5 rounded-full border border-rose-300/70 dark:border-rc-red/30 text-xs font-medium text-rose-600 dark:text-rc-red hover:bg-rose-50 dark:hover:bg-rc-red/10 transition cursor-pointer">
+                    Remove
+                  </button>
+                </div>
+              </div>
+
+              <!-- Download PNG CTA -->
+              <button id="gti-download-btn" type="button"
+                class="w-full h-11 px-5 rounded-full bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-[#e8e8e8] dark:text-black font-medium text-sm flex items-center justify-center gap-2 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+                </svg>
+                <span>Download PNG</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- RESULT BOX -->
         <div id="result-box"
           class="hidden bg-white dark:bg-rc-surface border border-emerald-500/40 rounded-[10px] p-5 space-y-4 shadow-sm dark:shadow-none">
@@ -1523,6 +1704,7 @@
     </main>
   </div>
 
+  <script src="/gpx-to-png.js"></script>
   <script src="/app.js"></script>
   <script src="/analyzer.js"></script>
 </body>
