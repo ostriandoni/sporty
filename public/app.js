@@ -118,6 +118,22 @@
     beCurrentStart: document.getElementById('be-current-start') || document.getElementById('be-fit-current-start'),
     beNewStart: document.getElementById('be-new-start') || document.getElementById('be-fit-new-start'),
     beTagsSection: document.getElementById('be-tags-section') || document.getElementById('be-gpx-tags-section'),
+    gtiGpxFile: document.getElementById('gti-gpx-file'),
+    gtiFilename: document.getElementById('gti-filename'),
+    gtiPreviewCanvas: document.getElementById('gti-preview-canvas'),
+    gtiCanvasCaption: document.getElementById('gti-canvas-caption'),
+    gtiResetTransform: document.getElementById('gti-reset-transform'),
+    gtiColorBtn: document.getElementById('gti-color-btn'),
+    gtiColorSwatch: document.getElementById('gti-color-swatch'),
+    gtiColorPopover: document.getElementById('gti-color-popover'),
+    gtiColorGrid: document.getElementById('gti-color-grid'),
+    gtiThicknessBtn: document.getElementById('gti-thickness-btn'),
+    gtiThicknessLabel: document.getElementById('gti-thickness-label'),
+    gtiThicknessMenu: document.getElementById('gti-thickness-menu'),
+    gtiWhiteOutline: document.getElementById('gti-white-outline'),
+    gtiBgFile: document.getElementById('gti-bg-file'),
+    gtiRemoveBgBtn: document.getElementById('gti-remove-bg-btn'),
+    gtiDownloadBtn: document.getElementById('gti-download-btn'),
     beTrimSection: document.getElementById('be-trim-section'),
     beCreatorSection: document.getElementById('be-creator-section'),
     beElevationSection: document.getElementById('be-elevation-section'),
@@ -156,14 +172,19 @@
 
   function setAuthMode(mode) {
     state.authMode = mode;
+    const activeTabCls = 'py-1.5 text-[13px] font-medium rounded-[6px] bg-white dark:bg-[#18191a] text-slate-900 dark:text-rc-ink border border-slate-200 dark:border-white/10 shadow-sm transition cursor-pointer';
+    const inactiveTabCls = 'py-1.5 text-[13px] font-medium rounded-[6px] text-slate-500 dark:text-rc-mute hover:text-slate-900 dark:hover:text-rc-ink border border-transparent transition cursor-pointer';
+
     if (mode === 'login') {
-      els.tabLogin.className = 'py-2 text-sm font-medium rounded-lg bg-sky-600 text-white transition cursor-pointer';
-      els.tabRegister.className = 'py-2 text-sm font-medium rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer';
+      els.tabLogin.className = activeTabCls;
+      els.tabRegister.className = inactiveTabCls;
       els.authSubmitBtn.textContent = 'Sign In';
+      els.authPassword.setAttribute('autocomplete', 'current-password');
     } else {
-      els.tabRegister.className = 'py-2 text-sm font-medium rounded-lg bg-sky-600 text-white transition cursor-pointer';
-      els.tabLogin.className = 'py-2 text-sm font-medium rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer';
+      els.tabRegister.className = activeTabCls;
+      els.tabLogin.className = inactiveTabCls;
       els.authSubmitBtn.textContent = 'Create Account';
+      els.authPassword.setAttribute('autocomplete', 'new-password');
     }
   }
 
@@ -176,7 +197,7 @@
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', isDark ? '#0b1120' : '#f8fafc');
+      metaTheme.setAttribute('content', isDark ? '#07080a' : '#f8fafc');
     }
     try {
       localStorage.setItem('powergpx-theme', isDark ? 'dark' : 'light');
@@ -966,14 +987,14 @@
     if (els.landingDropzone) {
       els.landingDropzone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        els.landingDropzone.classList.add('border-sky-500', 'bg-sky-50', 'dark:bg-sky-900/20');
+        els.landingDropzone.classList.add('border-slate-500', 'dark:border-white/40', 'bg-slate-100', 'dark:bg-rc-elevated');
       });
       els.landingDropzone.addEventListener('dragleave', () => {
-        els.landingDropzone.classList.remove('border-sky-500', 'bg-sky-50', 'dark:bg-sky-900/20');
+        els.landingDropzone.classList.remove('border-slate-500', 'dark:border-white/40', 'bg-slate-100', 'dark:bg-rc-elevated');
       });
       els.landingDropzone.addEventListener('drop', async (e) => {
         e.preventDefault();
-        els.landingDropzone.classList.remove('border-sky-500', 'bg-sky-50', 'dark:bg-sky-900/20');
+        els.landingDropzone.classList.remove('border-slate-500', 'dark:border-white/40', 'bg-slate-100', 'dark:bg-rc-elevated');
         const file = e.dataTransfer.files?.[0];
         if (file) {
           els.landingFileInput.files = e.dataTransfer.files;
@@ -1859,6 +1880,291 @@
     });
 
     renderReplicatorRows(els.repLapCount?.value || 3);
+    bindGpxToImageEvents();
+  }
+
+  // =========================================================================
+  // GPX TO IMAGE (Menu ke-8)
+  // =========================================================================
+  const gtiState = {
+    gpxXml: '',
+    tracks: null,
+    filename: '',
+    lineColor: '#000000',
+    thickness: 'thick',
+    whiteOutline: true,
+    backgroundImage: null,
+    backgroundObjectUrl: null,
+    routeOffsetX: 0,
+    routeOffsetY: 0,
+    routeScale: 1
+  };
+
+  function updateGtiTransformUI() {
+    const isModified = gtiState.routeOffsetX !== 0 || gtiState.routeOffsetY !== 0 || gtiState.routeScale !== 1;
+    if (els.gtiResetTransform) {
+      els.gtiResetTransform.classList.toggle('hidden', !isModified);
+    }
+    if (els.gtiCanvasCaption) {
+      els.gtiCanvasCaption.textContent = gtiState.backgroundImage
+        ? '1080 × 1080px with custom background'
+        : '1080 × 1080px with transparent background';
+    }
+  }
+
+  function renderGpxToImagePreview() {
+    if (!els.gtiPreviewCanvas || !window.GPXToPNG) return;
+    if (!gtiState.tracks) {
+      const ctx = els.gtiPreviewCanvas.getContext('2d');
+      els.gtiPreviewCanvas.width = 540;
+      els.gtiPreviewCanvas.height = 540;
+      ctx.clearRect(0, 0, 540, 540);
+      return;
+    }
+
+    window.GPXToPNG.renderGPXToCanvas(gtiState.tracks, {
+      width: 540,
+      height: 540,
+      lineColor: gtiState.lineColor,
+      thickness: gtiState.thickness,
+      whiteOutline: gtiState.whiteOutline,
+      backgroundImage: gtiState.backgroundImage,
+      routeOffsetX: gtiState.routeOffsetX,
+      routeOffsetY: gtiState.routeOffsetY,
+      routeScale: gtiState.routeScale,
+      targetCanvas: els.gtiPreviewCanvas
+    });
+    updateGtiTransformUI();
+  }
+
+  async function loadGpxToImageFile(file) {
+    if (!file || !window.GPXToPNG) return;
+    try {
+      const xml = await file.text();
+      const tracks = window.GPXToPNG.parseGPXForRendering(xml);
+      gtiState.gpxXml = xml;
+      gtiState.tracks = tracks;
+      gtiState.filename = file.name;
+      gtiState.routeOffsetX = 0;
+      gtiState.routeOffsetY = 0;
+      gtiState.routeScale = 1;
+      if (els.gtiFilename) els.gtiFilename.textContent = file.name;
+      renderGpxToImagePreview();
+    } catch (err) {
+      showToast(err.message || 'Failed to parse GPX for image.', 'error');
+    }
+  }
+
+  function renderGtiColorPalette() {
+    if (!els.gtiColorGrid || !window.GPXToPNG) return;
+    const palette = window.GPXToPNG.COLOR_PALETTE || [];
+    els.gtiColorGrid.innerHTML = palette.map((hex) => {
+      const isSelected = hex.toLowerCase() === gtiState.lineColor.toLowerCase();
+      const borderCls = isSelected
+        ? 'ring-2 ring-sky-500 ring-offset-2 ring-offset-white dark:ring-offset-rc-surface'
+        : 'border border-slate-300 dark:border-white/15 hover:scale-110';
+      return `<button type="button" data-gti-color="${hex}" aria-label="Color ${hex}"
+        class="w-7 h-7 rounded-[6px] transition cursor-pointer ${borderCls}"
+        style="background-color: ${hex};"></button>`;
+    }).join('');
+  }
+
+  function bindGpxToImageEvents() {
+    if (!els.gtiPreviewCanvas) return;
+
+    renderGtiColorPalette();
+
+    // Color popover toggle & selection
+    els.gtiColorBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      els.gtiThicknessMenu?.classList.add('hidden');
+      const isHidden = els.gtiColorPopover.classList.toggle('hidden');
+      els.gtiColorBtn.setAttribute('aria-expanded', String(!isHidden));
+    });
+
+    els.gtiColorGrid?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-gti-color]');
+      if (!btn) return;
+      gtiState.lineColor = btn.getAttribute('data-gti-color');
+      if (els.gtiColorSwatch) els.gtiColorSwatch.style.backgroundColor = gtiState.lineColor;
+      renderGtiColorPalette();
+      els.gtiColorPopover?.classList.add('hidden');
+      els.gtiColorBtn?.setAttribute('aria-expanded', 'false');
+      renderGpxToImagePreview();
+    });
+
+    // Thickness dropdown toggle & selection
+    els.gtiThicknessBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      els.gtiColorPopover?.classList.add('hidden');
+      const isHidden = els.gtiThicknessMenu.classList.toggle('hidden');
+      els.gtiThicknessBtn.setAttribute('aria-expanded', String(!isHidden));
+    });
+
+    document.querySelectorAll('.gti-thickness-opt').forEach((opt) => {
+      opt.addEventListener('click', () => {
+        const val = opt.getAttribute('data-gti-thickness');
+        gtiState.thickness = val;
+        const preset = window.GPXToPNG?.THICKNESS_PRESETS?.[val];
+        if (els.gtiThicknessLabel && preset) {
+          els.gtiThicknessLabel.textContent = preset.label;
+        }
+        document.querySelectorAll('.gti-thickness-opt').forEach((item) => {
+          const active = item.getAttribute('data-gti-thickness') === val;
+          item.classList.toggle('font-medium', active);
+          item.classList.toggle('bg-slate-100/70', active);
+          item.classList.toggle('dark:bg-rc-elevated', active);
+        });
+        els.gtiThicknessMenu?.classList.add('hidden');
+        els.gtiThicknessBtn?.setAttribute('aria-expanded', 'false');
+        renderGpxToImagePreview();
+      });
+    });
+
+    // Close popovers on outside click
+    document.addEventListener('click', (e) => {
+      if (!els.gtiColorPopover?.contains(e.target) && !els.gtiColorBtn?.contains(e.target)) {
+        els.gtiColorPopover?.classList.add('hidden');
+        els.gtiColorBtn?.setAttribute('aria-expanded', 'false');
+      }
+      if (!els.gtiThicknessMenu?.contains(e.target) && !els.gtiThicknessBtn?.contains(e.target)) {
+        els.gtiThicknessMenu?.classList.add('hidden');
+        els.gtiThicknessBtn?.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    // White outline toggle
+    els.gtiWhiteOutline?.addEventListener('change', (e) => {
+      gtiState.whiteOutline = Boolean(e.target.checked);
+      renderGpxToImagePreview();
+    });
+
+    // GPX file input inside panel
+    els.gtiGpxFile?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      setActiveFile(file, false);
+      await loadGpxToImageFile(file);
+      e.target.value = '';
+    });
+
+    // Background image upload & removal
+    els.gtiBgFile?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (gtiState.backgroundObjectUrl) {
+        URL.revokeObjectURL(gtiState.backgroundObjectUrl);
+      }
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        gtiState.backgroundImage = img;
+        gtiState.backgroundObjectUrl = objectUrl;
+        els.gtiRemoveBgBtn?.classList.remove('hidden');
+        renderGpxToImagePreview();
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        showToast('Failed to load background image.', 'error');
+      };
+      img.src = objectUrl;
+      e.target.value = '';
+    });
+
+    els.gtiRemoveBgBtn?.addEventListener('click', () => {
+      if (gtiState.backgroundObjectUrl) {
+        URL.revokeObjectURL(gtiState.backgroundObjectUrl);
+      }
+      gtiState.backgroundImage = null;
+      gtiState.backgroundObjectUrl = null;
+      els.gtiRemoveBgBtn.classList.add('hidden');
+      renderGpxToImagePreview();
+    });
+
+    // Drag to reposition route on preview canvas
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let startOffsetX = 0;
+    let startOffsetY = 0;
+
+    els.gtiPreviewCanvas.addEventListener('pointerdown', (e) => {
+      if (!gtiState.tracks) return;
+      dragging = true;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      startOffsetX = gtiState.routeOffsetX;
+      startOffsetY = gtiState.routeOffsetY;
+      els.gtiPreviewCanvas.setPointerCapture(e.pointerId);
+    });
+
+    els.gtiPreviewCanvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const rect = els.gtiPreviewCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dx = (e.clientX - dragStartX) / rect.width;
+      const dy = (e.clientY - dragStartY) / rect.height;
+      gtiState.routeOffsetX = Math.max(-0.85, Math.min(0.85, startOffsetX + dx));
+      gtiState.routeOffsetY = Math.max(-0.85, Math.min(0.85, startOffsetY + dy));
+      renderGpxToImagePreview();
+    });
+
+    const stopDrag = () => { dragging = false; };
+    els.gtiPreviewCanvas.addEventListener('pointerup', stopDrag);
+    els.gtiPreviewCanvas.addEventListener('pointercancel', stopDrag);
+
+    // Wheel to resize route
+    els.gtiPreviewCanvas.addEventListener('wheel', (e) => {
+      if (!gtiState.tracks) return;
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.08 : 0.92;
+      gtiState.routeScale = Math.max(0.25, Math.min(4, Number((gtiState.routeScale * factor).toFixed(3))));
+      renderGpxToImagePreview();
+    }, { passive: false });
+
+    // Reset position & scale
+    els.gtiResetTransform?.addEventListener('click', () => {
+      gtiState.routeOffsetX = 0;
+      gtiState.routeOffsetY = 0;
+      gtiState.routeScale = 1;
+      renderGpxToImagePreview();
+    });
+
+    // Download 1080x1080 PNG
+    els.gtiDownloadBtn?.addEventListener('click', async () => {
+      if (!gtiState.gpxXml || !window.GPXToPNG) {
+        showToast('Please load a GPX file first.', 'error');
+        return;
+      }
+      try {
+        els.gtiDownloadBtn.disabled = true;
+        const blob = await window.GPXToPNG.convert(gtiState.gpxXml, {
+          width: 1080,
+          height: 1080,
+          lineColor: gtiState.lineColor,
+          thickness: gtiState.thickness,
+          whiteOutline: gtiState.whiteOutline,
+          backgroundImage: gtiState.backgroundImage,
+          routeOffsetX: gtiState.routeOffsetX,
+          routeOffsetY: gtiState.routeOffsetY,
+          routeScale: gtiState.routeScale
+        });
+        const baseName = (gtiState.filename || 'route').replace(/\.gpx$/i, '');
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${baseName}-route.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('PNG downloaded.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Failed to export PNG.', 'error');
+      } finally {
+        els.gtiDownloadBtn.disabled = false;
+      }
+    });
   }
 
   window.PowerGPX = {
