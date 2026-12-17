@@ -190,21 +190,28 @@ function editGPXFromXML(xml, options) {
         if (node.trk) {
           const trkKey = Object.keys(node).find((k) => k === 'trk' || k.endsWith(':trk'));
           if (trkKey && Array.isArray(node[trkKey])) {
-            for (const trk of node[trkKey]) {
-              if (options.name !== undefined) {
-                if (!trk.name) trk.name = [];
-                if (typeof trk.name[0] === 'object' && trk.name[0] !== null) {
-                  trk.name[0]['#text'] = options.name;
-                } else {
-                  trk.name[0] = options.name;
-                }
+            const children = node[trkKey];
+
+            if (options.name !== undefined) {
+              const nameItem = children.find((c) => c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, 'name'));
+              if (nameItem) {
+                nameItem.name = [{ '#text': options.name }];
+              } else {
+                children.unshift({ name: [{ '#text': options.name }] });
               }
-              if (options.type !== undefined) {
-                if (!trk.type) trk.type = [];
-                if (typeof trk.type[0] === 'object' && trk.type[0] !== null) {
-                  trk.type[0]['#text'] = options.type;
+            }
+
+            if (options.type !== undefined) {
+              const typeItem = children.find((c) => c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, 'type'));
+              if (typeItem) {
+                typeItem.type = [{ '#text': options.type }];
+              } else {
+                const nameIdx = children.findIndex((c) => c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, 'name'));
+                const newTypeNode = { type: [{ '#text': options.type }] };
+                if (nameIdx >= 0) {
+                  children.splice(nameIdx + 1, 0, newTypeNode);
                 } else {
-                  trk.type[0] = options.type;
+                  children.unshift(newTypeNode);
                 }
               }
             }
