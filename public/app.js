@@ -67,7 +67,8 @@
       analyzer: document.getElementById('panel-analyzer'),
       replicator: document.getElementById('panel-replicator'),
       'basic-editor': document.getElementById('panel-basic-editor'),
-      'gpx-to-fit': document.getElementById('panel-gpx-to-fit')
+      'gpx-to-fit': document.getElementById('panel-gpx-to-fit'),
+      'gpx-to-png': document.getElementById('panel-gpx-to-png')
     },
     formAdjust: document.getElementById('form-adjust'),
     adjustFile: document.getElementById('adjust-file'),
@@ -217,7 +218,7 @@
     }
   }
 
-  const VALID_TOOLS = ['adjust', 'phd', 'merge', 'analyzer', 'replicator', 'basic-editor', 'gpx-to-fit'];
+  const VALID_TOOLS = ['adjust', 'phd', 'merge', 'analyzer', 'replicator', 'basic-editor', 'gpx-to-fit', 'gpx-to-png'];
 
   function isToolCompatible(toolName, isFit) {
     if (!toolName || !els.panels[toolName]) return false;
@@ -305,7 +306,8 @@
       analyzer: 'TOOL: RUN ANALYZER',
       replicator: 'TOOL: LAP REPLICATOR',
       'basic-editor': 'TOOL: BASIC EDITOR',
-      'gpx-to-fit': 'TOOL: GPX TO FIT CONVERTER'
+      'gpx-to-fit': 'TOOL: GPX TO FIT CONVERTER',
+      'gpx-to-png': 'TOOL: GPX TO PNG'
     };
     els.workspaceBadge.textContent = labels[toolName] || toolName.toUpperCase();
 
@@ -322,7 +324,8 @@
       'analyzer': 'panel-analyzer',
       'replicator': 'panel-replicator',
       'basic-editor': 'panel-basic-editor',
-      'gpx-to-fit': 'panel-gpx-to-fit'
+      'gpx-to-fit': 'panel-gpx-to-fit',
+      'gpx-to-png': 'panel-gpx-to-png'
     };
     const activePanel = document.getElementById(panelIdMap[toolName] || 'panel-' + toolName);
     if (activePanel) {
@@ -749,6 +752,9 @@
           els.gfGpxFile.files = dt.files;
           els.gfGpxFile.dispatchEvent(new Event('change', { bubbles: true }));
         }
+        break;
+      case 'gpx-to-png':
+        loadGpxToImageFile(file);
         break;
       case 'adjust':
         if (els.adjustFile) {
@@ -1884,7 +1890,7 @@
   }
 
   // =========================================================================
-  // GPX TO IMAGE (Menu ke-8)
+  // GPX TO PNG (Menu ke-8)
   // =========================================================================
   const gtiState = {
     gpxXml: '',
