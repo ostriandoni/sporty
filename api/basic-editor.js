@@ -68,7 +68,8 @@ function parseTrackPointsFromXML(xml) {
   const parser = new XMLParser({
     preserveOrder: true,
     ignoreAttributes: false,
-    trimValues: false
+    trimValues: false,
+    cdataPropName: '__cdata'
   });
 
   const gpx = parser.parse(xml);
@@ -207,7 +208,12 @@ function editGPXFromXML(xml, options) {
               (c) => c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, 'name')
             );
             if (nameItem) {
-              nameItem.name = [{ '#text': String(options.name) }];
+              const hasCdata =
+                Array.isArray(nameItem.name) &&
+                nameItem.name.some((c) => c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, '__cdata'));
+              nameItem.name = hasCdata
+                ? [{ __cdata: [{ '#text': String(options.name) }] }]
+                : [{ '#text': String(options.name) }];
             } else {
               children.unshift(
                 { name: [{ '#text': String(options.name) }] },
@@ -372,7 +378,8 @@ function editGPXFromXML(xml, options) {
   const builder = new XMLBuilder({
     preserveOrder: true,
     ignoreAttributes: false,
-    format: false
+    format: false,
+    cdataPropName: '__cdata'
   });
 
   const output = builder.build(gpx);
@@ -389,7 +396,6 @@ function editGPXFromXML(xml, options) {
       ...(options.type !== undefined && { type: options.type }),
       ...(options.creator !== undefined && { creator: options.creator }),
       ...(options.removeEle && { removedElevation: true }),
-      ...(options.creator !== undefined && { creator: options.creator }),
       ...(options.newStartTime && { newStartTime: options.newStartTime })
     }
   };
@@ -729,9 +735,14 @@ async function editFITFile(fitBuffer, options) {
   // 3. Edit Sport Type & Activity Name
   const sportEnum = options.type !== undefined ? mapSportToFitEnum(options.type) : null;
   if (sportEnum !== null || options.name !== undefined) {
-    if (sessions[0] && sportEnum !== null) {
-      sessions[0].sport = sportEnum;
-      sessions[0].subSport = 0;
+    if (sessions[0]) {
+      if (sportEnum !== null) {
+        sessions[0].sport = sportEnum;
+        sessions[0].subSport = 0;
+      }
+      if (options.name !== undefined) {
+        sessions[0].sportProfileName = options.name;
+      }
     }
     for (const lap of laps) {
       if (sportEnum !== null) lap.sport = sportEnum;
@@ -872,9 +883,9 @@ module.exports = async (req, res) => {
     }
 
     if (isFit) {
-      // Trim distance not supported for FIT files - remove from options to avoid errors
+      // FIT supports name, type, creator, newStartTime, and trimDistanceKm (removeEle is GPX-only)
       const fitOptions = { ...options };
-      delete fitOptions.trimDistanceKm;
+      delete fitOptions.removeEle;
 
       const hasAnyEditOption = Object.keys(fitOptions).length > 0;
 

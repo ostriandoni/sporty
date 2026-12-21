@@ -1592,11 +1592,16 @@
         }
 
         // Hide Trim Distance and Elevation sections for FIT files (not supported)
+        // Trim distance is supported for both GPX and FIT; elevation removal is GPX-only
         if (els.beTrimSection) {
-          els.beTrimSection.classList.toggle('hidden', isFit);
+          els.beTrimSection.classList.remove('hidden');
         }
         if (els.beElevationSection) {
           els.beElevationSection.classList.toggle('hidden', isFit);
+        }
+        const capNote = document.getElementById('be-capability-note');
+        if (capNote) {
+          capNote.classList.toggle('hidden', !isFit);
         }
         // Set as global active file
         setActiveFile(file, isFit);
@@ -1685,8 +1690,8 @@
       const trimDistance = trimCustom || trimPreset;
       const maxDistance = beOriginalValues.totalDistanceKm;
 
-      // Trim distance validation only applies to GPX files (FIT trim not supported)
-      if (!isFit && trimDistance && maxDistance > 0 && trimDistance >= maxDistance) {
+      // Trim distance validation applies to both GPX and FIT files
+      if (trimDistance && maxDistance > 0 && trimDistance >= maxDistance) {
         return showToast(`Trim distance (${trimDistance} km) cannot exceed total distance (${maxDistance.toFixed(2)} km).`, 'error');
       }
 
@@ -1703,7 +1708,7 @@
         if (name) fd.append('name', name);
         if (type) fd.append('type', type);
         if (creator) fd.append('creator', creator);
-        if (!isFit && trimDistance) fd.append('trimDistanceKm', String(trimDistance));
+        if (trimDistance) fd.append('trimDistanceKm', String(trimDistance));
         if (newStartTime) {
           fd.append('newStartTime', newStartTime);
           fd.append('fitNewStartTime', newStartTime); // backward-compatible dengan backend lama
