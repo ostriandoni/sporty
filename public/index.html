@@ -1294,6 +1294,12 @@
           </div>
 
           <form id="form-basic-editor" class="space-y-5">
+            <div id="be-error-box" role="alert"
+              class="hidden rounded-[8px] border border-rose-500/40 bg-rose-500/10 dark:bg-rc-red/10 px-4 py-3 text-xs sm:text-sm text-rose-700 dark:text-rc-red flex items-start justify-between gap-3">
+              <span id="be-error-message"></span>
+              <button id="be-error-dismiss" type="button" aria-label="Dismiss error"
+                class="shrink-0 text-rose-600 dark:text-rc-red hover:opacity-75 font-semibold cursor-pointer">✕</button>
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Activity File (.gpx,

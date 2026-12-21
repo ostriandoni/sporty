@@ -1064,6 +1064,7 @@
         showResult(data.filename, data.summary, data.xml);
         showToast('Time Adjust completed.', 'success');
       } catch (err) {
+        showBasicEditorError(err.message);
         showToast(err.message, 'error');
       }
     });
@@ -1142,6 +1143,7 @@
         showResult(data.filename, data.summary, data.xml);
         showToast('PHD GPX completed.', 'success');
       } catch (err) {
+        showBasicEditorError(err.message);
         showToast(err.message, 'error');
       }
     });
@@ -1173,6 +1175,7 @@
         showResult(data.filename, data.summary, data.xml);
         showToast('GPX stitch completed.', 'success');
       } catch (err) {
+        showBasicEditorError(err.message);
         showToast(err.message, 'error');
       }
     });
@@ -1421,6 +1424,7 @@
         showResult(data.filename, data.summary, data.xml);
         showToast('Lap replication completed.', 'success');
       } catch (err) {
+        showBasicEditorError(err.message);
         showToast(err.message, 'error');
       }
     });
@@ -1533,7 +1537,25 @@
       };
     }
 
+    const MAX_BE_FILE_BYTES = 25 * 1024 * 1024;
+    const beErrorBox = document.getElementById('be-error-box');
+    const beErrorMsg = document.getElementById('be-error-message');
+    const beErrorDismiss = document.getElementById('be-error-dismiss');
+
+    function showBasicEditorError(message) {
+      if (beErrorMsg) beErrorMsg.textContent = message || 'Something went wrong while processing the file.';
+      if (beErrorBox) beErrorBox.classList.remove('hidden');
+    }
+
+    function clearBasicEditorError() {
+      if (beErrorBox) beErrorBox.classList.add('hidden');
+      if (beErrorMsg) beErrorMsg.textContent = '';
+    }
+
+    beErrorDismiss?.addEventListener('click', clearBasicEditorError);
+
     els.beFile?.addEventListener('change', async () => {
+      clearBasicEditorError();
       const file = els.beFile.files?.[0];
       if (!file) {
         if (els.beFileMeta) els.beFileMeta.textContent = '';
@@ -1554,6 +1576,13 @@
       }
 
       const isFit = file.name.toLowerCase().endsWith('.fit');
+      if (file.size > MAX_BE_FILE_BYTES) {
+        const msg = `File "${file.name}" exceeds the 25 MB limit (${(file.size / (1024 * 1024)).toFixed(1)} MB).`;
+        if (els.beFileMeta) els.beFileMeta.textContent = msg;
+        showBasicEditorError(msg);
+        showToast(msg, 'error');
+        return;
+      }
 
       try {
         const info = isFit ? await inspectBasicEditorFIT(file) : await inspectBasicEditorGPX(file);
@@ -1607,6 +1636,7 @@
         setActiveFile(file, isFit);
       } catch (err) {
         if (els.beFileMeta) els.beFileMeta.textContent = `${file.name} (error: ${err.message})`;
+        showBasicEditorError(`Failed to inspect ${isFit ? 'FIT' : 'GPX'} file: ${err.message}`);
         showToast(`Failed to inspect ${isFit ? 'FIT' : 'GPX'} file: ` + err.message, 'error');
       }
     });
@@ -1681,8 +1711,17 @@
 
     els.formBasicEditor?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      clearBasicEditorError();
       const file = els.beFile.files?.[0];
-      if (!file) return showToast('Please select a GPX or FIT file first.', 'error');
+      if (!file) {
+        showBasicEditorError('Please select a GPX or FIT file first.');
+        return showToast('Please select a GPX or FIT file first.', 'error');
+      }
+      if (file.size > MAX_BE_FILE_BYTES) {
+        const msg = `File "${file.name}" exceeds the 25 MB limit (${(file.size / (1024 * 1024)).toFixed(1)} MB).`;
+        showBasicEditorError(msg);
+        return showToast(msg, 'error');
+      }
 
       const isFit = file.name.toLowerCase().endsWith('.fit');
       const trimCustom = parseFloat(els.beTrimCustom.value);
@@ -1756,6 +1795,7 @@
           showToast('GPX Basic Editor completed.', 'success');
         }
       } catch (err) {
+        showBasicEditorError(err.message);
         showToast(err.message, 'error');
       }
     });
@@ -1901,6 +1941,7 @@
 
         showToast('GPX to FIT conversion completed.', 'success');
       } catch (err) {
+        showBasicEditorError(err.message);
         showToast(err.message, 'error');
       }
     });
