@@ -382,7 +382,7 @@
                 Garmin,
                 Coros,
                 Zepp/Amazfit, Huawei
-                Health, &amp; Apple Watch</strong>. All data is processed locally in your browser.
+                Health, &amp; Apple Watch</strong>.<br>All data is processed locally in your browser.
             </p>
             <div class="flex flex-wrap items-center justify-center gap-2.5 mb-2">
               <label for="landing-file-input"
@@ -443,6 +443,16 @@
               Clear
             </button>
           </div>
+        </div>
+
+        <!-- Recent Files (Today) -->
+        <div id="landing-recent-files" class="hidden space-y-2">
+          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-rc-mute">
+            <span class="font-medium">Recent files (today)</span>
+            <button id="landing-clear-recent" type="button"
+              class="hover:text-slate-900 dark:hover:text-white transition cursor-pointer">Clear history</button>
+          </div>
+          <div id="landing-recent-list" class="flex flex-wrap gap-2"></div>
         </div>
 
         <p id="tools-grid-hint" class="text-xs font-medium text-slate-500 dark:text-rc-mute">
@@ -539,7 +549,7 @@
               <div class="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
                   class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
-                  Splits &amp; Telemetry
+                  Telemetry
                 </span>
                 <span
                   class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-sky-500/10 dark:bg-rc-blue/15 text-sky-700 dark:text-rc-blue border border-sky-500/25 dark:border-rc-blue/30">
@@ -639,7 +649,7 @@
               <div class="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
                   class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
-                  Transparent PNG
+                  GPX → PNG
                 </span>
                 <span
                   class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-card text-slate-500 dark:text-rc-ash border border-slate-200/60 dark:border-rc-hairline">
@@ -1405,7 +1415,8 @@
               </div>
               <p id="be-capability-note"
                 class="hidden text-[11px] text-amber-700 dark:text-rc-yellow bg-amber-500/10 dark:bg-rc-yellow/10 border border-amber-500/25 dark:border-rc-yellow/25 rounded-[6px] px-3 py-2">
-                FIT mode: supports Activity Type, Sport Profile Name (note: Strava/Garmin Connect may override activity titles on upload), Creator, Start Time, and Trim Distance. Remove Elevation is GPX-only.
+                FIT mode: supports Activity Type, Sport Profile Name (note: Strava/Garmin Connect may override activity
+                titles on upload), Creator, Start Time, and Trim Distance. Remove Elevation is GPX-only.
               </p>
             </div>
 
@@ -1775,6 +1786,10 @@
               <p id="result-filename" class="text-xs text-slate-500 dark:text-slate-400 font-mono"></p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-undo-result" type="button"
+                class="hidden px-3.5 py-2 rounded-[8px] bg-amber-500/15 dark:bg-rc-yellow/15 hover:bg-amber-500/25 dark:hover:bg-rc-yellow/25 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30 text-xs font-medium transition cursor-pointer">
+                ↩ Undo
+              </button>
               <button id="btn-analyze-result" type="button"
                 class="px-4 py-2 rounded-[8px] bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-[#e8e8e8] dark:text-black text-xs font-medium transition cursor-pointer">
                 Analyze Result
@@ -1784,6 +1799,14 @@
                 Download (.gpx)
               </button>
             </div>
+          </div>
+          <div id="result-diff"
+            class="hidden rounded-[8px] border border-slate-200 dark:border-rc-hairline bg-slate-50 dark:bg-rc-elevated overflow-hidden">
+            <div
+              class="px-3.5 py-2 border-b border-slate-200 dark:border-rc-hairline text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-rc-mute">
+              Changes (Diff Preview)
+            </div>
+            <div id="result-diff-rows" class="divide-y divide-slate-200 dark:divide-rc-hairline text-xs"></div>
           </div>
           <pre id="result-summary"
             class="p-3.5 rounded-[8px] bg-slate-50 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline text-xs text-slate-800 dark:text-slate-200 overflow-x-auto"></pre>

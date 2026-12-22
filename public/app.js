@@ -416,10 +416,49 @@
     }
   }
 
-  function showResult(filename, summaryObj, xmlContent, binaryBlob = null) {
+  function showResult(filename, summaryObj, xmlContent, binaryBlob = null, diffRows = null) {
     state.lastDownload = { filename, xmlContent, binaryBlob };
     els.resultFilename.textContent = `Output file: ${filename}`;
     els.resultSummary.textContent = JSON.stringify(summaryObj, null, 2);
+
+    const diffBox = document.getElementById('result-diff');
+    const diffRowsEl = document.getElementById('result-diff-rows');
+    if (diffBox && diffRowsEl) {
+      if (Array.isArray(diffRows) && diffRows.length > 0) {
+        const esc = (v) => String(v ?? '—')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        diffRowsEl.innerHTML = diffRows.map((row) => `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-3 px-3.5 py-2 items-center">
+            <span class="font-medium text-slate-700 dark:text-rc-body">${esc(row.label)}</span>
+            <span class="font-mono text-rose-600 dark:text-rc-red truncate" title="${esc(row.before)}">- ${esc(row.before)}</span>
+            <span class="font-mono text-emerald-600 dark:text-rc-green truncate" title="${esc(row.after)}">+ ${esc(row.after)}</span>
+          </div>
+        `).join('');
+        diffBox.classList.remove('hidden');
+      } else {
+        diffRowsEl.innerHTML = '';
+        diffBox.classList.add('hidden');
+      }
+    }
+
+    const btnUndo = document.getElementById('btn-undo-result');
+    if (btnUndo) {
+      btnUndo.classList.toggle('hidden', !state.undoSnapshot);
+      btnUndo.onclick = () => {
+        if (!state.undoSnapshot?.file) return;
+        const snap = state.undoSnapshot;
+        state.undoSnapshot = null;
+        state.activeFileMeta = snap.meta || null;
+        setActiveFile(snap.file);
+        if (state.activeTool) {
+          populateToolWithActiveFile(state.activeTool);
+        }
+        els.resultBox.classList.add('hidden');
+        showToast('Reverted to previous file.', 'info');
+      };
+    }
 
     const isFitOutput = filename.toLowerCase().endsWith('.fit');
     els.btnDownloadResult.textContent = isFitOutput ? 'Download (.fit)' : 'Download (.gpx)';
@@ -443,6 +482,9 @@
     btnSetActive.onclick = async () => {
       const blob = binaryBlob || new Blob([xmlContent], { type: isFitOutput ? 'application/octet-stream' : 'application/gpx+xml' });
       const file = new File([blob], filename, { type: blob.type });
+      if (state.activeFile) {
+        state.undoSnapshot = { file: state.activeFile, meta: state.activeFileMeta };
+      }
       if (!state.originalActiveFile && state.activeFile) {
         state.originalActiveFile = state.activeFile;
         state.originalActiveFileMeta = state.activeFileMeta;
@@ -450,6 +492,8 @@
       const meta = await loadActiveFileMeta(file);
       state.activeFileMeta = meta;
       setActiveFile(file, isFitOutput);
+      const btnUndo = document.getElementById('btn-undo-result');
+      if (btnUndo) btnUndo.classList.toggle('hidden', !state.undoSnapshot);
       showToast('Result set as active file.', 'success');
     };
 
@@ -515,6 +559,90 @@
       const tx = db.transaction('files', 'readwrite');
       tx.objectStore('files').delete('current');
     } catch { }
+  }
+
+  const MAX_RECENT_FILES = 5;
+
+  async function loadRecentFilesFromDB() {
+    try {
+      const db = await openActiveFileDB();
+      const list = await new Promise((resolve) => {
+        const tx = db.transaction('files', 'readonly');
+        const req = tx.objectStore('files').get('recent');
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => resolve([]);
+      });
+      const today = getLocalDateKey();
+      return list.filter((item) => item && item.file && item.savedDate === today);
+    } catch {
+      return [];
+    }
+  }
+
+  async function saveRecentFileToDB(file, meta) {
+    if (!file) return;
+    try {
+      const existing = await loadRecentFilesFromDB();
+      const today = getLocalDateKey();
+      const filtered = existing.filter((item) => !(item.name === file.name && item.size === file.size));
+      filtered.unshift({
+        name: file.name,
+        size: file.size,
+        meta: meta || null,
+        savedDate: today,
+        file
+      });
+      const trimmed = filtered.slice(0, MAX_RECENT_FILES);
+      const db = await openActiveFileDB();
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').put(trimmed, 'recent');
+      renderRecentFiles(trimmed);
+    } catch { }
+  }
+
+  async function clearRecentFilesFromDB() {
+    try {
+      const db = await openActiveFileDB();
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').delete('recent');
+    } catch { }
+    renderRecentFiles([]);
+  }
+
+  async function renderRecentFiles(prefetchedList = null) {
+    const container = document.getElementById('landing-recent-files');
+    const listEl = document.getElementById('landing-recent-list');
+    if (!container || !listEl) return;
+
+    const list = prefetchedList || (await loadRecentFilesFromDB());
+    if (!list.length) {
+      container.classList.add('hidden');
+      listEl.innerHTML = '';
+      return;
+    }
+
+    listEl.innerHTML = '';
+    list.forEach((item) => {
+      const isCurrent = state.activeFile && state.activeFile.name === item.name && state.activeFile.size === item.size;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `px-3 py-1.5 rounded-[8px] text-xs border transition flex items-center gap-2 cursor-pointer ${
+        isCurrent
+          ? 'bg-slate-900 text-white dark:bg-white dark:text-black border-slate-900 dark:border-white font-medium'
+          : 'bg-white dark:bg-rc-surface hover:bg-slate-50 dark:hover:bg-rc-elevated text-slate-700 dark:text-rc-body border-slate-200 dark:border-rc-hairline'
+      }`;
+      const distLabel = item.meta?.distanceKm ? ` · ${item.meta.distanceKm.toFixed(2)} km` : '';
+      btn.textContent = `${item.name}${distLabel}`;
+      btn.addEventListener('click', () => {
+        state.activeFileMeta = item.meta || null;
+        state.originalActiveFile = null;
+        state.originalActiveFileMeta = null;
+        setActiveFile(item.file);
+        showToast(`Loaded recent file: ${item.name}`, 'info');
+      });
+      listEl.appendChild(btn);
+    });
+    container.classList.remove('hidden');
   }
 
   function updateLandingUI() {
@@ -595,6 +723,7 @@
     state.activeFile = file;
     updateLandingUI();
     saveActiveFileToDB();
+    saveRecentFileToDB(file, state.activeFileMeta);
   }
 
   function clearActiveFile() {
@@ -614,6 +743,7 @@
 
     window.dispatchEvent(new CustomEvent('powergpx:clear-active-file'));
     updateLandingUI();
+    renderRecentFiles();
   }
 
   async function loadActiveFileMeta(file) {
@@ -817,6 +947,7 @@
       }
     }
     updateLandingUI();
+    renderRecentFiles();
   }
 
   async function postFormData(endpoint, formData) {
@@ -1040,6 +1171,11 @@
       });
     });
 
+    document.getElementById('landing-clear-recent')?.addEventListener('click', () => {
+      clearRecentFilesFromDB();
+      showToast('Recent file history cleared.', 'info');
+    });
+
     // Adjust events
     els.adjustFile.addEventListener('change', async () => {
       const file = els.adjustFile.files?.[0];
@@ -1060,11 +1196,19 @@
         const fd = new FormData();
         fd.append('gpx', file);
         fd.append('adjustment', els.adjustSeconds.value);
+        const adjVal = els.adjustSeconds.value;
         const data = await postFormData('/api/adjust', fd);
-        showResult(data.filename, data.summary, data.xml);
+        state.undoSnapshot = { file, meta: state.activeFileMeta };
+        const diffRows = [
+          { label: 'File', before: file.name, after: data.filename },
+          { label: 'Pace Adjustment', before: '0 sec/km', after: `${adjVal} sec/km` },
+          ...(data.summary?.originalDuration && data.summary?.newDuration
+            ? [{ label: 'Duration', before: data.summary.originalDuration, after: data.summary.newDuration }]
+            : [])
+        ];
+        showResult(data.filename, data.summary, data.xml, null, diffRows);
         showToast('Time Adjust completed.', 'success');
       } catch (err) {
-        showBasicEditorError(err.message);
         showToast(err.message, 'error');
       }
     });
@@ -1787,11 +1931,25 @@
               ...(newStartTime && { newStartTime })
             }
           };
-          showResult(fitName, summary, '', blob);
+          state.undoSnapshot = { file, meta: state.activeFileMeta };
+          const beDiffRows = [];
+          if (name && name !== beOriginalValues.name) beDiffRows.push({ label: 'Activity Name', before: beOriginalValues.name || '—', after: name });
+          if (type && type !== beOriginalValues.type) beDiffRows.push({ label: 'Activity Type', before: beOriginalValues.type || '—', after: type });
+          if (creator && creator !== beOriginalValues.creator) beDiffRows.push({ label: 'Creator', before: beOriginalValues.creator || '—', after: creator });
+          if (trimDistance) beDiffRows.push({ label: 'Distance', before: `${beOriginalValues.totalDistanceKm.toFixed(2)} km`, after: `${trimDistance.toFixed(2)} km` });
+          if (newStartTime) beDiffRows.push({ label: 'Start Time', before: beOriginalValues.startTime || '—', after: `${newStartTime}Z` });
+          showResult(fitName, summary, '', blob, beDiffRows);
           showToast('FIT Basic Editor completed.', 'success');
         } else {
           const data = await postFormData('/api/basic-editor', fd);
-          showResult(data.filename, data.summary, data.xml);
+          state.undoSnapshot = { file, meta: state.activeFileMeta };
+          const beDiffRows = [];
+          if (name && name !== beOriginalValues.name) beDiffRows.push({ label: 'Activity Name', before: beOriginalValues.name || '—', after: name });
+          if (type && type !== beOriginalValues.type) beDiffRows.push({ label: 'Activity Type', before: beOriginalValues.type || '—', after: type });
+          if (creator && creator !== beOriginalValues.creator) beDiffRows.push({ label: 'Creator', before: beOriginalValues.creator || '—', after: creator });
+          if (trimDistance) beDiffRows.push({ label: 'Distance', before: `${beOriginalValues.totalDistanceKm.toFixed(2)} km`, after: `${trimDistance.toFixed(2)} km` });
+          if (newStartTime) beDiffRows.push({ label: 'Start Time', before: beOriginalValues.startTime || '—', after: `${newStartTime}Z` });
+          showResult(data.filename, data.summary, data.xml, null, beDiffRows);
           showToast('GPX Basic Editor completed.', 'success');
         }
       } catch (err) {
