@@ -1,4 +1,5 @@
 const fs = require('fs');
+const path = require('path');
 const { IncomingForm } = require('formidable');
 const { XMLParser, XMLBuilder } = require('fast-xml-parser');
 
@@ -68,7 +69,8 @@ function parseTrackPointsFromXML(xml) {
   const parser = new XMLParser({
     preserveOrder: true,
     ignoreAttributes: false,
-    trimValues: false
+    trimValues: false,
+    cdataPropName: '__cdata'
   });
 
   const gpx = parser.parse(xml);
@@ -207,7 +209,12 @@ function editGPXFromXML(xml, options) {
               (c) => c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, 'name')
             );
             if (nameItem) {
-              nameItem.name = [{ '#text': String(options.name) }];
+              const hasCdata =
+                Array.isArray(nameItem.name) &&
+                nameItem.name.some((c) => c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, '__cdata'));
+              nameItem.name = hasCdata
+                ? [{ __cdata: [{ '#text': String(options.name) }] }]
+                : [{ '#text': String(options.name) }];
             } else {
               children.unshift(
                 { name: [{ '#text': String(options.name) }] },
@@ -372,7 +379,8 @@ function editGPXFromXML(xml, options) {
   const builder = new XMLBuilder({
     preserveOrder: true,
     ignoreAttributes: false,
-    format: false
+    format: false,
+    cdataPropName: '__cdata'
   });
 
   const output = builder.build(gpx);
@@ -389,7 +397,6 @@ function editGPXFromXML(xml, options) {
       ...(options.type !== undefined && { type: options.type }),
       ...(options.creator !== undefined && { creator: options.creator }),
       ...(options.removeEle && { removedElevation: true }),
-      ...(options.creator !== undefined && { creator: options.creator }),
       ...(options.newStartTime && { newStartTime: options.newStartTime })
     }
   };
@@ -729,9 +736,14 @@ async function editFITFile(fitBuffer, options) {
   // 3. Edit Sport Type & Activity Name
   const sportEnum = options.type !== undefined ? mapSportToFitEnum(options.type) : null;
   if (sportEnum !== null || options.name !== undefined) {
-    if (sessions[0] && sportEnum !== null) {
-      sessions[0].sport = sportEnum;
-      sessions[0].subSport = 0;
+    if (sessions[0]) {
+      if (sportEnum !== null) {
+        sessions[0].sport = sportEnum;
+        sessions[0].subSport = 0;
+      }
+      if (options.name !== undefined) {
+        sessions[0].sportProfileName = options.name;
+      }
     }
     for (const lap of laps) {
       if (sportEnum !== null) lap.sport = sportEnum;
@@ -818,13 +830,32 @@ async function editFITFile(fitBuffer, options) {
 // HTTP HANDLER
 // ============================================================================
 
+const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
+
+function sanitizeDownloadFilename(rawName, fallback = 'track_edited.gpx') {
+  const base = path.basename(String(rawName || fallback));
+  const cleaned = base
+    .replace(/[\r\n\t\x00-\x1f\x7f"\\/;:*?<>|]+/g, '_')
+    .trim();
+  return cleaned || fallback;
+}
+
+function formatContentDisposition(filename) {
+  const safeAscii = filename.replace(/[^\x20-\x7e]/g, '_');
+  const encoded = encodeURIComponent(filename);
+  return `attachment; filename="${safeAscii}"; filename*=UTF-8''${encoded}`;
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
   try {
-    const form = new IncomingForm({ multiples: false });
+    const form = new IncomingForm({
+      multiples: false,
+      maxFileSize: MAX_FILE_SIZE_BYTES
+    });
     const { fields, files } = await new Promise((resolve, reject) => {
       form.parse(req, (err, flds, fls) => {
         if (err) return reject(err);
@@ -842,9 +873,12 @@ module.exports = async (req, res) => {
       return res.status(400).json({ error: 'File GPX/FIT wajib diunggah.' });
     }
 
-    const originalFilename = fileObj.originalFilename || 'track.gpx';
+    const originalFilename = sanitizeDownloadFilename(fileObj.originalFilename, 'track.gpx');
     const isFit = originalFilename.toLowerCase().endsWith('.fit');
     const fileBuffer = fs.readFileSync(fileObj.filepath);
+    if (fileBuffer.length > MAX_FILE_SIZE_BYTES) {
+      return res.status(413).json({ error: 'Ukuran file terlalu besar. Maksimal 25 MB.' });
+    }
 
     const getField = (key) => (Array.isArray(fields[key]) ? fields[key][0] : fields[key]);
 
@@ -872,9 +906,9 @@ module.exports = async (req, res) => {
     }
 
     if (isFit) {
-      // Trim distance not supported for FIT files - remove from options to avoid errors
+      // FIT supports name, type, creator, newStartTime, and trimDistanceKm (removeEle is GPX-only)
       const fitOptions = { ...options };
-      delete fitOptions.trimDistanceKm;
+      delete fitOptions.removeEle;
 
       const hasAnyEditOption = Object.keys(fitOptions).length > 0;
 
@@ -889,17 +923,23 @@ module.exports = async (req, res) => {
       }
 
       const modifiedBuffer = await editFITFile(fileBuffer, fitOptions);
-      const outputFilename = originalFilename.replace(/\.fit$/i, '_edited.fit');
+      const outputFilename = sanitizeDownloadFilename(
+        originalFilename.replace(/\.fit$/i, '_edited.fit'),
+        'track_edited.fit'
+      );
 
       res.status(200);
       res.setHeader('Content-Type', 'application/octet-stream');
-      res.setHeader('Content-Disposition', `attachment; filename="${outputFilename}"`);
+      res.setHeader('Content-Disposition', formatContentDisposition(outputFilename));
       res.setHeader('Content-Length', modifiedBuffer.length);
       return res.end(modifiedBuffer);
     } else {
       const xml = fileBuffer.toString('utf8');
       const result = editGPXFromXML(xml, options);
-      const outputFilename = originalFilename.replace(/\.gpx$/i, '_edited.gpx');
+      const outputFilename = sanitizeDownloadFilename(
+        originalFilename.replace(/\.gpx$/i, '_edited.gpx'),
+        'track_edited.gpx'
+      );
 
       return res.status(200).json({
         ok: true,
@@ -909,6 +949,9 @@ module.exports = async (req, res) => {
       });
     }
   } catch (e) {
+    if (e?.code === 1009 || /maxFileSize/i.test(e?.message || '')) {
+      return res.status(413).json({ error: 'Ukuran file terlalu besar. Maksimal 25 MB.' });
+    }
     return res.status(400).json({ error: e.message || 'Gagal memproses file.' });
   }
 };

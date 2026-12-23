@@ -382,7 +382,7 @@
                 Garmin,
                 Coros,
                 Zepp/Amazfit, Huawei
-                Health, &amp; Apple Watch</strong>. All data is processed locally in your browser.
+                Health, &amp; Apple Watch</strong>.<br>All data is processed locally in your browser.
             </p>
             <div class="flex flex-wrap items-center justify-center gap-2.5 mb-2">
               <label for="landing-file-input"
@@ -445,6 +445,16 @@
           </div>
         </div>
 
+        <!-- Recent Files (Today) -->
+        <div id="landing-recent-files" class="hidden space-y-2">
+          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-rc-mute">
+            <span class="font-medium">Recent files (today)</span>
+            <button id="landing-clear-recent" type="button"
+              class="hover:text-slate-900 dark:hover:text-white transition cursor-pointer">Clear history</button>
+          </div>
+          <div id="landing-recent-list" class="flex flex-wrap gap-2"></div>
+        </div>
+
         <p id="tools-grid-hint" class="text-xs font-medium text-slate-500 dark:text-rc-mute">
           Upload a GPX or FIT file to use these tools
         </p>
@@ -460,11 +470,15 @@
             <div class="min-w-0">
               <h3
                 class="font-medium text-sm text-slate-900 dark:text-rc-ink group-hover:text-black dark:group-hover:text-white transition truncate">
-                Time Adjust</h3>
+                Pace Adjuster</h3>
               <div class="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
                   class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
-                  1 GPX File
+                  Faster Slower
+                </span>
+                <span
+                  class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-card text-slate-500 dark:text-rc-ash border border-slate-200/60 dark:border-rc-hairline">
+                  GPX only
                 </span>
                 <span
                   class="tool-card-reason hidden text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30"></span>
@@ -485,7 +499,11 @@
               <div class="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
                   class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
-                  Laps File
+                  Lap Targets
+                </span>
+                <span
+                  class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-card text-slate-500 dark:text-rc-ash border border-slate-200/60 dark:border-rc-hairline">
+                  GPX only
                 </span>
                 <span
                   class="tool-card-reason hidden text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30"></span>
@@ -506,7 +524,11 @@
               <div class="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
                   class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
-                  2 GPX Files
+                  Merge 2 GPX
+                </span>
+                <span
+                  class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-card text-slate-500 dark:text-rc-ash border border-slate-200/60 dark:border-rc-hairline">
+                  GPX only
                 </span>
                 <span
                   class="tool-card-reason hidden text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30"></span>
@@ -527,7 +549,11 @@
               <div class="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
                   class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
-                  Splits &amp; Telemetry
+                  Splits &amp; HR
+                </span>
+                <span
+                  class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-sky-500/10 dark:bg-rc-blue/15 text-sky-700 dark:text-rc-blue border border-sky-500/25 dark:border-rc-blue/30">
+                  GPX + FIT
                 </span>
                 <span
                   class="tool-card-reason hidden text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30"></span>
@@ -548,7 +574,11 @@
               <div class="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
                   class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
-                  1 GPX → N Laps
+                  Repeat N Laps
+                </span>
+                <span
+                  class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-card text-slate-500 dark:text-rc-ash border border-slate-200/60 dark:border-rc-hairline">
+                  GPX only
                 </span>
                 <span
                   class="tool-card-reason hidden text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30"></span>
@@ -569,7 +599,11 @@
               <div class="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
                   class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
-                  Edit Tags, Trim, Creator
+                  Tags &amp; Trim
+                </span>
+                <span
+                  class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-sky-500/10 dark:bg-rc-blue/15 text-sky-700 dark:text-rc-blue border border-sky-500/25 dark:border-rc-blue/30">
+                  GPX + FIT
                 </span>
                 <span
                   class="tool-card-reason hidden text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30"></span>
@@ -593,6 +627,10 @@
                   GPX → FIT
                 </span>
                 <span
+                  class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-card text-slate-500 dark:text-rc-ash border border-slate-200/60 dark:border-rc-hairline">
+                  GPX only
+                </span>
+                <span
                   class="tool-card-reason hidden text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30"></span>
               </div>
             </div>
@@ -611,7 +649,11 @@
               <div class="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
                   class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
-                  Transparent PNG
+                  GPX → PNG
+                </span>
+                <span
+                  class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-card text-slate-500 dark:text-rc-ash border border-slate-200/60 dark:border-rc-hairline">
+                  GPX only
                 </span>
                 <span
                   class="tool-card-reason hidden text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30"></span>
@@ -636,7 +678,7 @@
         <div id="panel-adjust"
           class="tool-panel hidden bg-white dark:bg-rc-surface border border-slate-200 dark:border-rc-hairline rounded-[10px] p-6 space-y-5 shadow-sm dark:shadow-none">
           <div>
-            <h2 class="text-xl font-bold text-slate-900 dark:text-white">Time Adjust (sec/km)</h2>
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white">Pace Adjuster</h2>
             <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Upload 1 GPX file and set time adjustment
               in seconds per
               kilometer.</p>
@@ -1294,6 +1336,12 @@
           </div>
 
           <form id="form-basic-editor" class="space-y-5">
+            <div id="be-error-box" role="alert"
+              class="hidden rounded-[8px] border border-rose-500/40 bg-rose-500/10 dark:bg-rc-red/10 px-4 py-3 text-xs sm:text-sm text-rose-700 dark:text-rc-red flex items-start justify-between gap-3">
+              <span id="be-error-message"></span>
+              <button id="be-error-dismiss" type="button" aria-label="Dismiss error"
+                class="shrink-0 text-rose-600 dark:text-rc-red hover:opacity-75 font-semibold cursor-pointer">✕</button>
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Activity File (.gpx,
@@ -1365,6 +1413,11 @@
                   </select>
                 </div>
               </div>
+              <p id="be-capability-note"
+                class="hidden text-[11px] text-amber-700 dark:text-rc-yellow bg-amber-500/10 dark:bg-rc-yellow/10 border border-amber-500/25 dark:border-rc-yellow/25 rounded-[6px] px-3 py-2">
+                FIT mode: supports Activity Type, Sport Profile Name (note: Strava/Garmin Connect may override activity
+                titles on upload), Creator, Start Time, and Trim Distance. Remove Elevation is GPX-only.
+              </p>
             </div>
 
             <!-- Trim Distance -->
@@ -1733,6 +1786,10 @@
               <p id="result-filename" class="text-xs text-slate-500 dark:text-slate-400 font-mono"></p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-undo-result" type="button"
+                class="hidden px-3.5 py-2 rounded-[8px] bg-amber-500/15 dark:bg-rc-yellow/15 hover:bg-amber-500/25 dark:hover:bg-rc-yellow/25 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30 text-xs font-medium transition cursor-pointer">
+                ↩ Undo
+              </button>
               <button id="btn-analyze-result" type="button"
                 class="px-4 py-2 rounded-[8px] bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-[#e8e8e8] dark:text-black text-xs font-medium transition cursor-pointer">
                 Analyze Result
@@ -1742,6 +1799,14 @@
                 Download (.gpx)
               </button>
             </div>
+          </div>
+          <div id="result-diff"
+            class="hidden rounded-[8px] border border-slate-200 dark:border-rc-hairline bg-slate-50 dark:bg-rc-elevated overflow-hidden">
+            <div
+              class="px-3.5 py-2 border-b border-slate-200 dark:border-rc-hairline text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-rc-mute">
+              Changes (Diff Preview)
+            </div>
+            <div id="result-diff-rows" class="divide-y divide-slate-200 dark:divide-rc-hairline text-xs"></div>
           </div>
           <pre id="result-summary"
             class="p-3.5 rounded-[8px] bg-slate-50 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline text-xs text-slate-800 dark:text-slate-200 overflow-x-auto"></pre>
