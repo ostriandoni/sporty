@@ -300,13 +300,13 @@
     els.resultBox.classList.add('hidden');
 
     const labels = {
-      adjust: 'TOOL: TIME ADJUST (1 GPX)',
+      adjust: 'TOOL: PACE ADJUSTER (1 GPX)',
       phd: 'TOOL: PACE x HR x DISTANCE',
       merge: 'TOOL: GPX STITCHER (2 GPX)',
       analyzer: 'TOOL: RUN ANALYZER',
       replicator: 'TOOL: LAP REPLICATOR',
       'basic-editor': 'TOOL: BASIC EDITOR',
-      'gpx-to-fit': 'TOOL: GPX TO FIT CONVERTER',
+      'gpx-to-fit': 'TOOL: GPX TO FIT',
       'gpx-to-png': 'TOOL: GPX TO PNG'
     };
     els.workspaceBadge.textContent = labels[toolName] || toolName.toUpperCase();
@@ -626,11 +626,10 @@
       const isCurrent = state.activeFile && state.activeFile.name === item.name && state.activeFile.size === item.size;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `px-3 py-1.5 rounded-[8px] text-xs border transition flex items-center gap-2 cursor-pointer ${
-        isCurrent
+      btn.className = `px-3 py-1.5 rounded-[8px] text-xs border transition flex items-center gap-2 cursor-pointer ${isCurrent
           ? 'bg-slate-900 text-white dark:bg-white dark:text-black border-slate-900 dark:border-white font-medium'
           : 'bg-white dark:bg-rc-surface hover:bg-slate-50 dark:hover:bg-rc-elevated text-slate-700 dark:text-rc-body border-slate-200 dark:border-rc-hairline'
-      }`;
+        }`;
       const distLabel = item.meta?.distanceKm ? ` · ${item.meta.distanceKm.toFixed(2)} km` : '';
       btn.textContent = `${item.name}${distLabel}`;
       btn.addEventListener('click', () => {
