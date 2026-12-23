@@ -830,7 +830,7 @@
       const hrDist = calculateHRZoneDistribution(activity, maxHr);
       if (hrDist) {
         hrContainer.innerHTML = hrDist.zones.map((z) => `
-          <div class="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-ptborder rounded-xl p-3 space-y-1.5">
+          <div class="bg-slate-50 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline rounded-[8px] p-3 space-y-1.5">
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold text-slate-700 dark:text-slate-300">${z.label}</span>
               <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400">${z.pct}%</span>
@@ -857,7 +857,7 @@
       const paceDist = calculatePaceZoneDistribution(activity, avgPaceSec);
       if (paceDist) {
         paceContainer.innerHTML = paceDist.zones.map((z) => `
-          <div class="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-ptborder rounded-xl p-3 space-y-1.5">
+          <div class="bg-slate-50 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline rounded-[8px] p-3 space-y-1.5">
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold text-slate-700 dark:text-slate-300">${z.label}</span>
               <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400">${z.pct}%</span>
@@ -1867,8 +1867,8 @@
     const btnElapsed = document.getElementById('an-btn-time-elapsed');
     if (!btnMoving || !btnElapsed) return;
 
-    const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white shadow-sm transition cursor-pointer';
-    const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer';
+    const activeCls = 'px-3 py-1.5 rounded-[6px] text-xs font-medium bg-slate-900 text-white dark:bg-white dark:text-black shadow-sm transition cursor-pointer';
+    const inactiveCls = 'px-3 py-1.5 rounded-[6px] text-xs font-medium text-slate-600 dark:text-rc-mute hover:text-slate-900 dark:hover:text-rc-ink transition cursor-pointer';
 
     if (state.useMovingTime) {
       btnMoving.className = activeCls;

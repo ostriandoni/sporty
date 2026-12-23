@@ -1,9 +1,10 @@
-const CACHE_NAME = 'powergpx-pwa-v7';
+const CACHE_NAME = 'powergpx-pwa-v8';
 const ASSETS = [
   '/',
   '/index.html',
   '/app.js',
   '/analyzer.js',
+  '/gpx-to-png.js',
   '/manifest.json',
   '/favicon.svg',
   '/favicon-16.png',
