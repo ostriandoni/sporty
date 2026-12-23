@@ -187,32 +187,40 @@ function editGPXFromXML(xml, options) {
       if (!Array.isArray(nodes)) return;
       for (const node of nodes) {
         if (!node || typeof node !== 'object') continue;
-        if (node.trk) {
-          const trkKey = Object.keys(node).find((k) => k === 'trk' || k.endsWith(':trk'));
-          if (trkKey && Array.isArray(node[trkKey])) {
-            const children = node[trkKey];
+        const trkKey = Object.keys(node).find((k) => k === 'trk' || k.endsWith(':trk'));
+        if (trkKey && Array.isArray(node[trkKey])) {
+          const children = node[trkKey];
 
-            if (options.name !== undefined) {
-              const nameItem = children.find((c) => c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, 'name'));
-              if (nameItem) {
-                nameItem.name = [{ '#text': options.name }];
-              } else {
-                children.unshift({ name: [{ '#text': options.name }] });
-              }
+          if (options.name !== undefined) {
+            const nameItem = children.find(
+              (c) => c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, 'name')
+            );
+            if (nameItem) {
+              nameItem.name = [{ '#text': String(options.name) }];
+            } else {
+              children.unshift(
+                { name: [{ '#text': String(options.name) }] },
+                { '#text': '\n\t\t' }
+              );
             }
+          }
 
-            if (options.type !== undefined) {
-              const typeItem = children.find((c) => c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, 'type'));
-              if (typeItem) {
-                typeItem.type = [{ '#text': options.type }];
+          if (options.type !== undefined && String(options.type).trim() !== '') {
+            const cleanType = String(options.type).trim();
+            const typeItem = children.find(
+              (c) => c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, 'type')
+            );
+            if (typeItem) {
+              typeItem.type = [{ '#text': cleanType }];
+            } else {
+              const nameIdx = children.findIndex(
+                (c) => c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, 'name')
+              );
+              const newTypeNode = { type: [{ '#text': cleanType }] };
+              if (nameIdx >= 0) {
+                children.splice(nameIdx + 1, 0, { '#text': '\n\t\t' }, newTypeNode);
               } else {
-                const nameIdx = children.findIndex((c) => c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, 'name'));
-                const newTypeNode = { type: [{ '#text': options.type }] };
-                if (nameIdx >= 0) {
-                  children.splice(nameIdx + 1, 0, newTypeNode);
-                } else {
-                  children.unshift(newTypeNode);
-                }
+                children.unshift(newTypeNode, { '#text': '\n\t\t' });
               }
             }
           }
@@ -815,7 +823,7 @@ module.exports = async (req, res) => {
 
     // Pre-load FIT SDK if needed (helps with cold starts)
     if (req.headers['content-type']?.includes('fit')) {
-      getFitSDK().catch(() => {});
+      getFitSDK().catch(() => { });
     }
 
     const fileObj = Array.isArray(files.gpx) ? files.gpx[0] : files.gpx;
