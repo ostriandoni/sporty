@@ -473,6 +473,13 @@
     });
   }
 
+  function getLocalDateKey(date = new Date()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
   async function saveActiveFileToDB() {
     try {
       const db = await openActiveFileDB();
@@ -482,7 +489,8 @@
         file: state.activeFile,
         meta: state.activeFileMeta,
         originalFile: state.originalActiveFile,
-        originalMeta: state.originalActiveFileMeta
+        originalMeta: state.originalActiveFileMeta,
+        savedDate: getLocalDateKey()
       }, 'current');
     } catch { }
   }
@@ -796,10 +804,17 @@
   async function restoreActiveFileFromStorage() {
     const saved = await loadActiveFileFromDB();
     if (saved && saved.file) {
-      state.activeFile = saved.file;
-      state.activeFileMeta = saved.meta || null;
-      state.originalActiveFile = saved.originalFile || null;
-      state.originalActiveFileMeta = saved.originalMeta || null;
+      if (saved.savedDate !== getLocalDateKey()) {
+        await clearActiveFileFromDB();
+        try {
+          localStorage.removeItem('powergpx-active-file-meta');
+        } catch { }
+      } else {
+        state.activeFile = saved.file;
+        state.activeFileMeta = saved.meta || null;
+        state.originalActiveFile = saved.originalFile || null;
+        state.originalActiveFileMeta = saved.originalMeta || null;
+      }
     }
     updateLandingUI();
   }
