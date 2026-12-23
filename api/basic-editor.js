@@ -134,6 +134,17 @@ function parseTrackPointsFromXML(xml) {
   return { gpx, points };
 }
 
+function parseNewStartTimeMs(raw) {
+  if (typeof raw !== 'string') return new Date(raw).getTime();
+  const trimmed = raw.trim();
+  // Treat naive datetime-local values (without Z or +/-HH:MM offset) as literal UTC
+  // so inputting 10:00 writes 10:00:00.000Z regardless of server timezone.
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(trimmed)) {
+    return new Date(`${trimmed.replace(' ', 'T')}Z`).getTime();
+  }
+  return new Date(trimmed).getTime();
+}
+
 function editGPXFromXML(xml, options) {
   const { gpx, points } = parseTrackPointsFromXML(xml);
   const totalDistance = points[points.length - 1].distance;
@@ -141,7 +152,7 @@ function editGPXFromXML(xml, options) {
 
   // 1. Shift start timestamp if requested
   if (options.newStartTime) {
-    const newStartMs = new Date(options.newStartTime).getTime();
+    const newStartMs = parseNewStartTimeMs(options.newStartTime);
     if (isNaN(newStartMs)) {
       throw new Error('Invalid new start time');
     }
@@ -512,7 +523,7 @@ async function editFITFile(fitBuffer, options) {
 
   // 1. Shift timestamps if newStartTime is provided
   if (options.newStartTime) {
-    const newStartMs = new Date(options.newStartTime).getTime();
+    const newStartMs = parseNewStartTimeMs(options.newStartTime);
     if (isNaN(newStartMs)) {
       throw new Error('Invalid new start time');
     }
