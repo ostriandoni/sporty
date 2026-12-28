@@ -668,6 +668,31 @@
               </div>
             </div>
           </button>
+
+          <button type="button" data-open-tool="privacy-crop"
+            class="tool-card bg-white dark:bg-rc-surface hover:bg-slate-50 dark:hover:bg-rc-elevated border border-slate-200 dark:border-rc-hairline hover:border-slate-300 dark:hover:border-white/20 rounded-[10px] p-4 flex items-center gap-3.5 text-left shadow-sm dark:shadow-none transition group cursor-pointer">
+            <div
+              class="w-11 h-11 shrink-0 rounded-[8px] bg-amber-500/15 dark:bg-rc-yellow/15 border border-amber-500/25 dark:border-rc-yellow/30 flex items-center justify-center text-xl group-hover:scale-105 transition">
+              🛡️
+            </div>
+            <div class="min-w-0">
+              <h3
+                class="font-medium text-sm text-slate-900 dark:text-rc-ink group-hover:text-black dark:group-hover:text-white transition truncate">
+                Privacy Zone</h3>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
+                  Crop Start / End
+                </span>
+                <span
+                  class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-sky-500/10 dark:bg-rc-blue/15 text-sky-700 dark:text-rc-blue border border-sky-500/25 dark:border-rc-blue/30">
+                  GPX + FIT
+                </span>
+                <span
+                  class="tool-card-reason hidden text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30"></span>
+              </div>
+            </div>
+          </button>
         </div>
       </section>
 
@@ -1892,6 +1917,87 @@
               <button type="submit"
                 class="px-5 py-2.5 rounded-[8px] bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-[#e8e8e8] dark:text-black font-medium text-sm transition cursor-pointer">
                 Sanitize &amp; Fix
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- PANEL 10: PRIVACY ZONE / CROP START-END -->
+        <div id="panel-privacy-crop"
+          class="tool-panel hidden bg-white dark:bg-rc-surface border border-slate-200 dark:border-rc-hairline rounded-[10px] p-6 space-y-5 shadow-sm dark:shadow-none">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white">Privacy Zone (Crop / Blur Start &amp; End)</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Hide your home or office location by cropping or blurring the start and end of your GPX/FIT route before sharing.
+            </p>
+          </div>
+
+          <form id="form-privacy-crop" class="space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+              <div class="bg-slate-50 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline rounded-[8px] p-3.5">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="text-xs font-medium text-slate-700 dark:text-slate-300">Active GPX / FIT File</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">Ready</span>
+                </div>
+                <input id="pc-file" type="file" accept=".gpx,.fit,application/gpx+xml,text/xml,application/octet-stream" class="hidden" />
+                <p id="pc-file-meta" class="text-xs font-mono text-slate-600 dark:text-slate-300 truncate"></p>
+              </div>
+              <div>
+                <label for="pc-mode" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Action Mode</label>
+                <select id="pc-mode"
+                  class="w-full px-3.5 py-2.5 rounded-[8px] bg-white dark:bg-rc-elevated border border-slate-300 dark:border-rc-hairline text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-slate-500 dark:focus:border-white/30">
+                  <option value="crop">Crop (remove points in zone)</option>
+                  <option value="blur">Blur (jitter coordinates in zone)</option>
+                </select>
+              </div>
+              <div>
+                <label for="pc-basis" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Zone Measurement</label>
+                <select id="pc-basis"
+                  class="w-full px-3.5 py-2.5 rounded-[8px] bg-white dark:bg-rc-elevated border border-slate-300 dark:border-rc-hairline text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-slate-500 dark:focus:border-white/30">
+                  <option value="radius">Radius from Start / End (m)</option>
+                  <option value="distance">Track Distance from Start / End (m)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="pc-start-meters" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Start Zone (meters)</label>
+                <input id="pc-start-meters" type="number" min="0" max="10000" step="50" value="200"
+                  class="w-full px-3.5 py-2.5 rounded-[8px] bg-white dark:bg-rc-elevated border border-slate-300 dark:border-rc-hairline text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-slate-500 dark:focus:border-white/30" />
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <button type="button" data-pc-preset="start:0" class="pc-preset-btn px-2 py-0.5 rounded-[4px] text-[11px] bg-slate-100 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline text-slate-600 dark:text-rc-mute hover:text-slate-900 dark:hover:text-white cursor-pointer">0m</button>
+                  <button type="button" data-pc-preset="start:200" class="pc-preset-btn px-2 py-0.5 rounded-[4px] text-[11px] bg-slate-100 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline text-slate-600 dark:text-rc-mute hover:text-slate-900 dark:hover:text-white cursor-pointer">200m</button>
+                  <button type="button" data-pc-preset="start:500" class="pc-preset-btn px-2 py-0.5 rounded-[4px] text-[11px] bg-slate-100 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline text-slate-600 dark:text-rc-mute hover:text-slate-900 dark:hover:text-white cursor-pointer">500m</button>
+                  <button type="button" data-pc-preset="start:1000" class="pc-preset-btn px-2 py-0.5 rounded-[4px] text-[11px] bg-slate-100 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline text-slate-600 dark:text-rc-mute hover:text-slate-900 dark:hover:text-white cursor-pointer">1 km</button>
+                </div>
+              </div>
+              <div>
+                <label for="pc-end-meters" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">End Zone (meters)</label>
+                <input id="pc-end-meters" type="number" min="0" max="10000" step="50" value="200"
+                  class="w-full px-3.5 py-2.5 rounded-[8px] bg-white dark:bg-rc-elevated border border-slate-300 dark:border-rc-hairline text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-slate-500 dark:focus:border-white/30" />
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <button type="button" data-pc-preset="end:0" class="pc-preset-btn px-2 py-0.5 rounded-[4px] text-[11px] bg-slate-100 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline text-slate-600 dark:text-rc-mute hover:text-slate-900 dark:hover:text-white cursor-pointer">0m</button>
+                  <button type="button" data-pc-preset="end:200" class="pc-preset-btn px-2 py-0.5 rounded-[4px] text-[11px] bg-slate-100 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline text-slate-600 dark:text-rc-mute hover:text-slate-900 dark:hover:text-white cursor-pointer">200m</button>
+                  <button type="button" data-pc-preset="end:500" class="pc-preset-btn px-2 py-0.5 rounded-[4px] text-[11px] bg-slate-100 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline text-slate-600 dark:text-rc-mute hover:text-slate-900 dark:hover:text-white cursor-pointer">500m</button>
+                  <button type="button" data-pc-preset="end:1000" class="pc-preset-btn px-2 py-0.5 rounded-[4px] text-[11px] bg-slate-100 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline text-slate-600 dark:text-rc-mute hover:text-slate-900 dark:hover:text-white cursor-pointer">1 km</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="pc-preview-box" class="hidden rounded-[8px] border border-slate-200 dark:border-rc-hairline bg-slate-50 dark:bg-rc-elevated p-4 space-y-2">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-rc-mute">Privacy Impact Preview</div>
+              <div id="pc-preview-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <button id="pc-preview-btn" type="button"
+                class="px-4 py-2.5 rounded-[8px] bg-slate-100 dark:bg-rc-elevated hover:bg-slate-200 dark:hover:bg-[#18191a] text-slate-800 dark:text-rc-ink border border-slate-200 dark:border-rc-hairline font-medium text-sm transition cursor-pointer">
+                Preview Impact
+              </button>
+              <button type="submit"
+                class="px-5 py-2.5 rounded-[8px] bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-[#e8e8e8] dark:text-black font-medium text-sm transition cursor-pointer">
+                Apply Privacy Zone
               </button>
             </div>
           </form>
