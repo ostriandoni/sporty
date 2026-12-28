@@ -643,6 +643,31 @@
               </div>
             </div>
           </button>
+
+          <button type="button" data-open-tool="sanitizer"
+            class="tool-card bg-white dark:bg-rc-surface hover:bg-slate-50 dark:hover:bg-rc-elevated border border-slate-200 dark:border-rc-hairline hover:border-slate-300 dark:hover:border-white/20 rounded-[10px] p-4 flex items-center gap-3.5 text-left shadow-sm dark:shadow-none transition group cursor-pointer">
+            <div
+              class="w-11 h-11 shrink-0 rounded-[8px] bg-emerald-500/15 dark:bg-rc-green/15 border border-emerald-500/25 dark:border-rc-green/30 flex items-center justify-center text-xl group-hover:scale-105 transition">
+              🧹
+            </div>
+            <div class="min-w-0">
+              <h3
+                class="font-medium text-sm text-slate-900 dark:text-rc-ink group-hover:text-black dark:group-hover:text-white transition truncate">
+                Sanitizer &amp; Auto-Fixer</h3>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
+                  Spikes &amp; Time
+                </span>
+                <span
+                  class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-sky-500/10 dark:bg-rc-blue/15 text-sky-700 dark:text-rc-blue border border-sky-500/25 dark:border-rc-blue/30">
+                  GPX + FIT
+                </span>
+                <span
+                  class="tool-card-reason hidden text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30"></span>
+              </div>
+            </div>
+          </button>
         </div>
       </section>
 
@@ -1800,6 +1825,76 @@
               </button>
             </div>
           </div>
+        </div>
+
+        <!-- PANEL 9: GPX / FIT SANITIZER & AUTO-FIXER -->
+        <div id="panel-sanitizer"
+          class="tool-panel hidden bg-white dark:bg-rc-surface border border-slate-200 dark:border-rc-hairline rounded-[10px] p-6 space-y-5 shadow-sm dark:shadow-none">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white">GPX / FIT Sanitizer &amp; Auto-Fixer</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Detect and fix GPS spikes/teleports, duplicate or backward timestamps, and missing elevation (interpolation or optional DEM lookup).
+            </p>
+          </div>
+
+          <form id="form-sanitizer" class="space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              <div class="bg-slate-50 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline rounded-[8px] p-3.5">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="text-xs font-medium text-slate-700 dark:text-slate-300">Active GPX / FIT File</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">Ready</span>
+                </div>
+                <input id="san-file" type="file" accept=".gpx,.fit,application/gpx+xml,text/xml,application/octet-stream" class="hidden" />
+                <p id="san-file-meta" class="text-xs font-mono text-slate-600 dark:text-slate-300 truncate"></p>
+              </div>
+              <div>
+                <label for="san-max-speed" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Spike Speed Threshold (km/h)</label>
+                <input id="san-max-speed" type="number" min="15" max="150" step="1" value="45"
+                  class="w-full px-3.5 py-2.5 rounded-[8px] bg-white dark:bg-rc-elevated border border-slate-300 dark:border-rc-hairline text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-slate-500 dark:focus:border-white/30" />
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Points exceeding this speed (or 500m teleports) are flagged as GPS spikes.</p>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline rounded-[8px] p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+              <label class="inline-flex items-center gap-2.5 cursor-pointer">
+                <input id="san-fix-spikes" type="checkbox" checked class="w-4 h-4 rounded accent-sky-600" />
+                <span>Remove GPS spikes / teleports</span>
+              </label>
+              <label class="inline-flex items-center gap-2.5 cursor-pointer">
+                <input id="san-fix-timestamps" type="checkbox" checked class="w-4 h-4 rounded accent-sky-600" />
+                <span>Fix duplicate &amp; backward timestamps</span>
+              </label>
+              <label class="inline-flex items-center gap-2.5 cursor-pointer">
+                <input id="san-fix-elevation" type="checkbox" checked class="w-4 h-4 rounded accent-sky-600" />
+                <span>Interpolate missing elevation gaps</span>
+              </label>
+              <label class="inline-flex items-center gap-2.5 cursor-pointer">
+                <input id="san-dem-lookup" type="checkbox" class="w-4 h-4 rounded accent-sky-600" />
+                <span>DEM elevation lookup (when missing)</span>
+              </label>
+            </div>
+
+            <!-- Live Anomaly Preview Report -->
+            <div id="san-report-box" class="hidden rounded-[8px] border border-slate-200 dark:border-rc-hairline bg-slate-50 dark:bg-rc-elevated p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-rc-mute">Anomaly Scan Report</h3>
+                <span id="san-report-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-[4px]"></span>
+              </div>
+              <div id="san-report-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs"></div>
+              <div id="san-report-samples" class="hidden text-[11px] font-mono text-slate-500 dark:text-rc-mute space-y-1 max-h-36 overflow-y-auto pt-2 border-t border-slate-200 dark:border-rc-hairline"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <button id="san-scan-btn" type="button"
+                class="px-4 py-2.5 rounded-[8px] bg-slate-100 dark:bg-rc-elevated hover:bg-slate-200 dark:hover:bg-[#18191a] text-slate-800 dark:text-rc-ink border border-slate-200 dark:border-rc-hairline font-medium text-sm transition cursor-pointer">
+                Scan Anomalies
+              </button>
+              <button type="submit"
+                class="px-5 py-2.5 rounded-[8px] bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-[#e8e8e8] dark:text-black font-medium text-sm transition cursor-pointer">
+                Sanitize &amp; Fix
+              </button>
+            </div>
+          </form>
         </div>
 
         <!-- RESULT BOX -->

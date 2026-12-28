@@ -69,7 +69,8 @@
       'basic-editor': document.getElementById('panel-basic-editor'),
       'gpx-to-fit': document.getElementById('panel-gpx-to-fit'),
       'gpx-to-png': document.getElementById('panel-gpx-to-png'),
-      'fit-to-gpx': document.getElementById('panel-fit-to-gpx')
+      'fit-to-gpx': document.getElementById('panel-fit-to-gpx'),
+      sanitizer: document.getElementById('panel-sanitizer')
     },
     formAdjust: document.getElementById('form-adjust'),
     adjustFile: document.getElementById('adjust-file'),
@@ -156,6 +157,20 @@
     fgActivityName: document.getElementById('fg-activity-name'),
     fgActivityType: document.getElementById('fg-activity-type'),
     fgCreator: document.getElementById('fg-creator'),
+    // Sanitizer & Auto-Fixer
+    formSanitizer: document.getElementById('form-sanitizer'),
+    sanFile: document.getElementById('san-file'),
+    sanFileMeta: document.getElementById('san-file-meta'),
+    sanMaxSpeed: document.getElementById('san-max-speed'),
+    sanFixSpikes: document.getElementById('san-fix-spikes'),
+    sanFixTimestamps: document.getElementById('san-fix-timestamps'),
+    sanFixElevation: document.getElementById('san-fix-elevation'),
+    sanDemLookup: document.getElementById('san-dem-lookup'),
+    sanScanBtn: document.getElementById('san-scan-btn'),
+    sanReportBox: document.getElementById('san-report-box'),
+    sanReportBadge: document.getElementById('san-report-badge'),
+    sanReportStats: document.getElementById('san-report-stats'),
+    sanReportSamples: document.getElementById('san-report-samples'),
     resultBox: document.getElementById('result-box'),
     resultFilename: document.getElementById('result-filename'),
     resultSummary: document.getElementById('result-summary'),
@@ -226,13 +241,13 @@
     }
   }
 
-  const VALID_TOOLS = ['adjust', 'phd', 'merge', 'analyzer', 'replicator', 'basic-editor', 'gpx-to-fit', 'gpx-to-png', 'fit-to-gpx'];
+  const VALID_TOOLS = ['adjust', 'phd', 'merge', 'analyzer', 'replicator', 'basic-editor', 'gpx-to-fit', 'gpx-to-png', 'fit-to-gpx', 'sanitizer'];
 
   function isToolCompatible(toolName, isFit) {
     if (!toolName || !els.panels[toolName]) return false;
     if (isFit === null || isFit === undefined) return false;
     if (isFit) {
-      return toolName === 'analyzer' || toolName === 'basic-editor' || toolName === 'fit-to-gpx';
+      return toolName === 'analyzer' || toolName === 'basic-editor' || toolName === 'fit-to-gpx' || toolName === 'sanitizer';
     }
     return toolName !== 'fit-to-gpx';
   }
@@ -316,7 +331,8 @@
       'basic-editor': 'TOOL: BASIC EDITOR',
       'gpx-to-fit': 'TOOL: GPX TO FIT CONVERTER',
       'gpx-to-png': 'TOOL: GPX TO PNG',
-      'fit-to-gpx': 'TOOL: FIT TO GPX CONVERTER'
+      'fit-to-gpx': 'TOOL: FIT TO GPX CONVERTER',
+      sanitizer: 'TOOL: GPX / FIT SANITIZER'
     };
     els.workspaceBadge.textContent = labels[toolName] || toolName.toUpperCase();
 
@@ -335,7 +351,8 @@
       'basic-editor': 'panel-basic-editor',
       'gpx-to-fit': 'panel-gpx-to-fit',
       'gpx-to-png': 'panel-gpx-to-png',
-      'fit-to-gpx': 'panel-fit-to-gpx'
+      'fit-to-gpx': 'panel-fit-to-gpx',
+      sanitizer: 'panel-sanitizer'
     };
     const activePanel = document.getElementById(panelIdMap[toolName] || 'panel-' + toolName);
     if (activePanel) {
@@ -780,6 +797,14 @@
           dt.items.add(file);
           els.fgFitFile.files = dt.files;
           els.fgFitFile.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        break;
+      case 'sanitizer':
+        if (els.sanFile) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          els.sanFile.files = dt.files;
+          els.sanFile.dispatchEvent(new Event('change', { bubbles: true }));
         }
         break;
       case 'adjust':
@@ -1965,6 +1990,142 @@
 
     renderReplicatorRows(els.repLapCount?.value || 3);
     bindGpxToImageEvents();
+    bindSanitizerEvents();
+  }
+
+  function renderSanitizerReport(report) {
+    if (!els.sanReportBox || !report) return;
+    els.sanReportBox.classList.remove('hidden');
+
+    if (els.sanReportBadge) {
+      const hasIssues = report.totalAnomalies > 0;
+      els.sanReportBadge.textContent = hasIssues
+        ? `${report.totalAnomalies} anomalies detected`
+        : 'Clean (0 anomalies)';
+      els.sanReportBadge.className = hasIssues
+        ? 'text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30'
+        : 'text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-emerald-500/15 text-emerald-700 dark:text-rc-green border border-emerald-500/30';
+    }
+
+    if (els.sanReportStats) {
+      const stats = [
+        { label: 'GPS Spikes', val: report.spikesRemoved },
+        { label: 'Duplicate Times', val: report.duplicateTimestampsFixed },
+        { label: 'Backward Times', val: report.backwardTimestampsFixed },
+        { label: 'Missing Elevation', val: report.missingElevationCount }
+      ];
+      els.sanReportStats.innerHTML = stats.map((s) => `
+        <div class="rounded-[6px] bg-white dark:bg-rc-surface border border-slate-200 dark:border-rc-hairline p-2.5">
+          <div class="text-[11px] text-slate-500 dark:text-rc-mute">${s.label}</div>
+          <div class="text-sm font-semibold text-slate-900 dark:text-rc-ink mt-0.5">${s.val}</div>
+        </div>
+      `).join('');
+    }
+
+    if (els.sanReportSamples) {
+      const samples = Array.isArray(report.samples) ? report.samples : [];
+      if (samples.length > 0) {
+        const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        els.sanReportSamples.innerHTML = samples.map((s) =>
+          `<div>• [${esc(s.type)}] pt #${s.index}: ${esc(s.detail)}</div>`
+        ).join('');
+        els.sanReportSamples.classList.remove('hidden');
+      } else {
+        els.sanReportSamples.innerHTML = '';
+        els.sanReportSamples.classList.add('hidden');
+      }
+    }
+  }
+
+  function buildSanitizerFormData(file, inspectOnly = false) {
+    const fd = new FormData();
+    fd.append('gpx', file);
+    if (inspectOnly) fd.append('inspectOnly', 'true');
+    fd.append('maxSpeedKmh', els.sanMaxSpeed?.value || '45');
+    fd.append('fixSpikes', String(els.sanFixSpikes?.checked !== false));
+    fd.append('fixTimestamps', String(els.sanFixTimestamps?.checked !== false));
+    fd.append('fixElevation', String(els.sanFixElevation?.checked !== false));
+    fd.append('demLookup', String(Boolean(els.sanDemLookup?.checked)));
+    return fd;
+  }
+
+  function bindSanitizerEvents() {
+    if (!els.formSanitizer) return;
+
+    els.sanFile?.addEventListener('change', async () => {
+      const file = els.sanFile.files?.[0];
+      if (!file) {
+        if (els.sanFileMeta) els.sanFileMeta.textContent = '';
+        if (els.sanReportBox) els.sanReportBox.classList.add('hidden');
+        return;
+      }
+      const isFit = file.name.toLowerCase().endsWith('.fit');
+      if (els.sanFileMeta) {
+        els.sanFileMeta.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB) • ${isFit ? 'FIT' : 'GPX'}`;
+      }
+      setActiveFile(file, isFit);
+      try {
+        const data = await postFormData('/api/sanitizer', buildSanitizerFormData(file, true));
+        renderSanitizerReport(data.report);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    els.sanScanBtn?.addEventListener('click', async () => {
+      const file = els.sanFile?.files?.[0] || state.activeFile;
+      if (!file) return showToast('Please select a GPX or FIT file first.', 'error');
+      try {
+        showToast('Scanning for anomalies...', 'info');
+        const data = await postFormData('/api/sanitizer', buildSanitizerFormData(file, true));
+        renderSanitizerReport(data.report);
+        showToast('Anomaly scan completed.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    els.formSanitizer.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = els.sanFile?.files?.[0] || state.activeFile;
+      if (!file) return showToast('Please select a GPX or FIT file first.', 'error');
+      const isFit = file.name.toLowerCase().endsWith('.fit');
+
+      try {
+        showToast(`Sanitizing ${isFit ? 'FIT' : 'GPX'} file...`, 'info');
+        const fd = buildSanitizerFormData(file, false);
+
+        if (isFit) {
+          const res = await fetch('/api/sanitizer', { method: 'POST', body: fd });
+          if (!res.ok) {
+            const errData = await res.json();
+            throw new Error(errData.error || `Sanitize failed (${res.status})`);
+          }
+          const reportHeader = res.headers.get('X-Sanitizer-Report');
+          const report = reportHeader ? JSON.parse(reportHeader) : null;
+          if (report) renderSanitizerReport(report);
+
+          const blob = await res.blob();
+          const fitName = file.name.replace(/\.fit$/i, '_sanitized.fit');
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fitName;
+          a.click();
+          URL.revokeObjectURL(url);
+
+          showResult(fitName, report || { message: 'FIT sanitized successfully' }, '', blob);
+          showToast('FIT sanitized successfully.', 'success');
+        } else {
+          const data = await postFormData('/api/sanitizer', fd);
+          if (data.report) renderSanitizerReport(data.report);
+          showResult(data.filename, data.report || data.summary, data.xml);
+          showToast('GPX sanitized successfully.', 'success');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
   }
 
   // =========================================================================
