@@ -618,6 +618,31 @@
               </div>
             </div>
           </button>
+
+          <button type="button" data-open-tool="fit-to-gpx"
+            class="tool-card bg-white dark:bg-rc-surface hover:bg-slate-50 dark:hover:bg-rc-elevated border border-slate-200 dark:border-rc-hairline hover:border-slate-300 dark:hover:border-white/20 rounded-[10px] p-4 flex items-center gap-3.5 text-left shadow-sm dark:shadow-none transition group cursor-pointer">
+            <div
+              class="w-11 h-11 shrink-0 rounded-[8px] bg-sky-500/15 dark:bg-rc-blue/15 border border-sky-500/25 dark:border-rc-blue/30 flex items-center justify-center text-xl group-hover:scale-105 transition">
+              🔄
+            </div>
+            <div class="min-w-0">
+              <h3
+                class="font-medium text-sm text-slate-900 dark:text-rc-ink group-hover:text-black dark:group-hover:text-white transition truncate">
+                FIT to GPX Converter</h3>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-slate-100 dark:bg-rc-elevated text-slate-600 dark:text-rc-mute border border-slate-200/60 dark:border-rc-hairline">
+                  FIT → GPX
+                </span>
+                <span
+                  class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-amber-500/10 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/25 dark:border-rc-yellow/30">
+                  FIT only
+                </span>
+                <span
+                  class="tool-card-reason hidden text-[10px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 dark:bg-rc-yellow/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30 dark:border-rc-yellow/30"></span>
+              </div>
+            </div>
+          </button>
         </div>
       </section>
 
@@ -1578,6 +1603,59 @@
             <button type="submit"
               class="px-5 py-2.5 rounded-[8px] bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-[#e8e8e8] dark:text-black font-medium text-sm transition cursor-pointer">
               Convert to FIT
+            </button>
+          </form>
+        </div>
+
+        <!-- PANEL 9: FIT TO GPX CONVERTER -->
+        <div id="panel-fit-to-gpx"
+          class="tool-panel hidden bg-white dark:bg-rc-surface border border-slate-200 dark:border-rc-hairline rounded-[10px] p-6 space-y-5 shadow-sm dark:shadow-none">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white">FIT to GPX Converter</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Convert binary Garmin/Amazfit/Coros <code class="text-sky-600 dark:text-sky-300">.fit</code> files back to standard GPX 1.1 XML with elevation, HR, cadence, and speed extensions.
+            </p>
+          </div>
+
+          <form id="form-fit-to-gpx" class="space-y-5">
+            <div class="bg-slate-50 dark:bg-rc-elevated border border-slate-200 dark:border-rc-hairline rounded-[8px] p-3.5">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-xs font-medium text-slate-700 dark:text-slate-300">Active FIT File</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">Ready</span>
+              </div>
+              <input id="fg-fit-file" type="file" accept=".fit,application/octet-stream" class="hidden" />
+              <p id="fg-fit-meta" class="text-xs font-mono text-slate-600 dark:text-slate-300 truncate"></p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label for="fg-activity-name" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Activity Name (optional)</label>
+                <input id="fg-activity-name" type="text" placeholder="Auto-detected from FIT"
+                  class="w-full px-3.5 py-2.5 rounded-[8px] bg-white dark:bg-rc-elevated border border-slate-300 dark:border-rc-hairline text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-slate-500 dark:focus:border-white/30" />
+              </div>
+              <div>
+                <label for="fg-activity-type" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Activity Type (optional)</label>
+                <select id="fg-activity-type"
+                  class="w-full px-3.5 py-2.5 rounded-[8px] bg-white dark:bg-rc-elevated border border-slate-300 dark:border-rc-hairline text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-slate-500 dark:focus:border-white/30">
+                  <option value="">Auto-detected from FIT</option>
+                  <option value="running">running</option>
+                  <option value="cycling">cycling</option>
+                  <option value="walking">walking</option>
+                  <option value="hiking">hiking</option>
+                  <option value="swimming">swimming</option>
+                  <option value="other">other</option>
+                </select>
+              </div>
+              <div>
+                <label for="fg-creator" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Creator (optional)</label>
+                <input id="fg-creator" type="text" placeholder="Auto-detected from FIT"
+                  class="w-full px-3.5 py-2.5 rounded-[8px] bg-white dark:bg-rc-elevated border border-slate-300 dark:border-rc-hairline text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-slate-500 dark:focus:border-white/30" />
+              </div>
+            </div>
+
+            <button type="submit"
+              class="px-5 py-2.5 rounded-[8px] bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-[#e8e8e8] dark:text-black font-medium text-sm transition cursor-pointer">
+              Convert to GPX
             </button>
           </form>
         </div>

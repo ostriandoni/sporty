@@ -68,7 +68,8 @@
       replicator: document.getElementById('panel-replicator'),
       'basic-editor': document.getElementById('panel-basic-editor'),
       'gpx-to-fit': document.getElementById('panel-gpx-to-fit'),
-      'gpx-to-png': document.getElementById('panel-gpx-to-png')
+      'gpx-to-png': document.getElementById('panel-gpx-to-png'),
+      'fit-to-gpx': document.getElementById('panel-fit-to-gpx')
     },
     formAdjust: document.getElementById('form-adjust'),
     adjustFile: document.getElementById('adjust-file'),
@@ -148,6 +149,13 @@
     gfDeviceName: document.getElementById('gf-device-name'),
     gfCustomDeviceContainer: document.getElementById('gf-custom-device-container'),
     gfCustomDevice: document.getElementById('gf-custom-device'),
+    // FIT to GPX Converter
+    formFitToGpx: document.getElementById('form-fit-to-gpx'),
+    fgFitFile: document.getElementById('fg-fit-file'),
+    fgFitMeta: document.getElementById('fg-fit-meta'),
+    fgActivityName: document.getElementById('fg-activity-name'),
+    fgActivityType: document.getElementById('fg-activity-type'),
+    fgCreator: document.getElementById('fg-creator'),
     resultBox: document.getElementById('result-box'),
     resultFilename: document.getElementById('result-filename'),
     resultSummary: document.getElementById('result-summary'),
@@ -218,15 +226,15 @@
     }
   }
 
-  const VALID_TOOLS = ['adjust', 'phd', 'merge', 'analyzer', 'replicator', 'basic-editor', 'gpx-to-fit', 'gpx-to-png'];
+  const VALID_TOOLS = ['adjust', 'phd', 'merge', 'analyzer', 'replicator', 'basic-editor', 'gpx-to-fit', 'gpx-to-png', 'fit-to-gpx'];
 
   function isToolCompatible(toolName, isFit) {
     if (!toolName || !els.panels[toolName]) return false;
     if (isFit === null || isFit === undefined) return false;
     if (isFit) {
-      return toolName === 'analyzer' || toolName === 'basic-editor';
+      return toolName === 'analyzer' || toolName === 'basic-editor' || toolName === 'fit-to-gpx';
     }
-    return true;
+    return toolName !== 'fit-to-gpx';
   }
 
   function getRequestedToolFromURL() {
@@ -307,7 +315,8 @@
       replicator: 'TOOL: LAP REPLICATOR',
       'basic-editor': 'TOOL: BASIC EDITOR',
       'gpx-to-fit': 'TOOL: GPX TO FIT CONVERTER',
-      'gpx-to-png': 'TOOL: GPX TO PNG'
+      'gpx-to-png': 'TOOL: GPX TO PNG',
+      'fit-to-gpx': 'TOOL: FIT TO GPX CONVERTER'
     };
     els.workspaceBadge.textContent = labels[toolName] || toolName.toUpperCase();
 
@@ -325,7 +334,8 @@
       'replicator': 'panel-replicator',
       'basic-editor': 'panel-basic-editor',
       'gpx-to-fit': 'panel-gpx-to-fit',
-      'gpx-to-png': 'panel-gpx-to-png'
+      'gpx-to-png': 'panel-gpx-to-png',
+      'fit-to-gpx': 'panel-fit-to-gpx'
     };
     const activePanel = document.getElementById(panelIdMap[toolName] || 'panel-' + toolName);
     if (activePanel) {
@@ -568,7 +578,7 @@
         disabled = true;
       } else if (!isToolCompatible(tool, isFit)) {
         disabled = true;
-        reason = 'Needs GPX';
+        reason = isFit ? 'Needs GPX' : 'Needs FIT';
       }
 
       card.disabled = disabled;
@@ -763,6 +773,14 @@
         break;
       case 'gpx-to-png':
         loadGpxToImageFile(file);
+        break;
+      case 'fit-to-gpx':
+        if (els.fgFitFile) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          els.fgFitFile.files = dt.files;
+          els.fgFitFile.dispatchEvent(new Event('change', { bubbles: true }));
+        }
         break;
       case 'adjust':
         if (els.adjustFile) {
@@ -1895,6 +1913,51 @@
         showResult(fitName, summary, gpxXml, blob);
 
         showToast('GPX to FIT conversion completed.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // FIT to GPX Converter events
+    els.fgFitFile?.addEventListener('change', () => {
+      const file = els.fgFitFile.files?.[0];
+      if (!file) {
+        if (els.fgFitMeta) els.fgFitMeta.textContent = '';
+        return;
+      }
+      const sizeKb = (file.size / 1024).toFixed(1);
+      const dist = state.activeFileMeta?.distanceKm ? ` • ${state.activeFileMeta.distanceKm.toFixed(2)} km` : '';
+      if (els.fgFitMeta) {
+        els.fgFitMeta.textContent = `${file.name} (${sizeKb} KB${dist})`;
+      }
+      if (els.fgActivityName && !els.fgActivityName.value && state.activeFileMeta?.name) {
+        els.fgActivityName.placeholder = state.activeFileMeta.name;
+      }
+      if (els.fgCreator && !els.fgCreator.value && state.activeFileMeta?.creator) {
+        els.fgCreator.placeholder = state.activeFileMeta.creator;
+      }
+      setActiveFile(file, true);
+    });
+
+    els.formFitToGpx?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = els.fgFitFile?.files?.[0] || state.activeFile;
+      if (!file) return showToast('Please select a FIT file first.', 'error');
+
+      try {
+        showToast('Converting FIT to GPX...', 'info');
+        const fd = new FormData();
+        fd.append('fit', file);
+        const name = els.fgActivityName?.value.trim();
+        const type = els.fgActivityType?.value.trim();
+        const creator = els.fgCreator?.value.trim();
+        if (name) fd.append('name', name);
+        if (type) fd.append('type', type);
+        if (creator) fd.append('creator', creator);
+
+        const data = await postFormData('/api/fit-to-gpx', fd);
+        showResult(data.filename, data.summary, data.xml);
+        showToast('FIT to GPX conversion completed.', 'success');
       } catch (err) {
         showToast(err.message, 'error');
       }
