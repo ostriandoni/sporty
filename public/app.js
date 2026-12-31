@@ -1450,7 +1450,33 @@
       const d = new Date(dateInput);
       if (Number.isNaN(d.getTime())) return '';
       const pad = (n) => String(n).padStart(2, '0');
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function getBrowserTzOffsetString() {
+      const offsetMin = -new Date().getTimezoneOffset();
+      const sign = offsetMin >= 0 ? '+' : '-';
+      const abs = Math.abs(offsetMin);
+      const hh = String(Math.floor(abs / 60)).padStart(2, '0');
+      const mm = String(abs % 60).padStart(2, '0');
+      return `${sign}${hh}:${mm}`;
+    }
+
+    function buildStartTimeWithTimezone(rawDatetime, tzValue) {
+      if (!rawDatetime) return '';
+      const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(rawDatetime)
+        ? `${rawDatetime}:00`
+        : rawDatetime;
+      const offset = !tzValue || tzValue === 'local' ? getBrowserTzOffsetString() : tzValue;
+      return `${normalized}${offset}`;
+    }
+
+    const beTimezoneEl = document.getElementById('be-timezone');
+    if (beTimezoneEl) {
+      const localOpt = beTimezoneEl.querySelector('option[value="local"]');
+      if (localOpt) {
+        localOpt.textContent = `Local (UTC${getBrowserTzOffsetString()})`;
+      }
     }
 
     async function inspectBasicEditorGPX(file) {
@@ -1693,7 +1719,9 @@
       const name = els.beName.value.trim();
       const type = els.beType.value.trim();
       const creator = els.beCreatorCustom.value.trim() || els.beCreatorSelect.value.trim();
-      const newStartTime = els.beNewStart.value;
+      const rawNewStartTime = els.beNewStart.value;
+      const tzValue = document.getElementById('be-timezone')?.value || 'local';
+      const newStartTime = buildStartTimeWithTimezone(rawNewStartTime, tzValue);
       const removeEle = els.beRemoveEle?.checked || false;
 
       try {
