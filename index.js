@@ -50,15 +50,16 @@ function getHRFromNode(node) {
   return rawVal !== undefined && rawVal !== null ? Number(rawVal) : null;
 }
 
-function setHRInNode(node, newHR) {
+function setHRInNode(node, newHR, preferredPrefix = "gpxtpx") {
   if (!node || !node.trkpt) return;
+  const pfx = preferredPrefix ? `${preferredPrefix}:` : "";
   let extensionsNode = findChildByLocalName(node.trkpt, "extensions");
   if (!extensionsNode) {
     extensionsNode = {
       extensions: [
         {
-          "gpxtpx:TrackPointExtension": [
-            { "gpxtpx:hr": [{ "#text": String(newHR) }] }
+          [`${pfx}TrackPointExtension`]: [
+            { [`${pfx}hr`]: [{ "#text": String(newHR) }] }
           ]
         }
       ]
@@ -74,8 +75,8 @@ function setHRInNode(node, newHR) {
   let tpeNode = findChildByLocalName(extensionsArr, "TrackPointExtension");
   if (!tpeNode) {
     tpeNode = {
-      "gpxtpx:TrackPointExtension": [
-        { "gpxtpx:hr": [{ "#text": String(newHR) }] }
+      [`${pfx}TrackPointExtension`]: [
+        { [`${pfx}hr`]: [{ "#text": String(newHR) }] }
       ]
     };
     extensionsArr.push(tpeNode);
@@ -88,7 +89,8 @@ function setHRInNode(node, newHR) {
 
   let hrNode = findChildByLocalName(tpeArr, "hr");
   if (!hrNode) {
-    tpeArr.push({ "gpxtpx:hr": [{ "#text": String(newHR) }] });
+    const tpePfx = tpeKey.includes(":") ? `${tpeKey.split(":")[0]}:` : pfx;
+    tpeArr.push({ [`${tpePfx}hr`]: [{ "#text": String(newHR) }] });
     return;
   }
 
@@ -101,18 +103,22 @@ function setHRInNode(node, newHR) {
 }
 
 function ensureGpxTpxNamespace(gpx) {
-  if (!Array.isArray(gpx)) return;
+  if (!Array.isArray(gpx)) return "gpxtpx";
   for (const node of gpx) {
     if (node && typeof node === "object" && node.gpx) {
       if (!node[":@"]) node[":@"] = {};
       const attrs = node[":@"];
-      const hasTpx = Object.keys(attrs).some((k) => k.startsWith("@_xmlns:") && String(attrs[k]).includes("TrackPointExtension"));
-      if (!hasTpx) {
-        attrs["@_xmlns:gpxtpx"] = "http://www.garmin.com/xmlschemas/TrackPointExtension/v1";
+      const existingKey = Object.keys(attrs).find(
+        (k) => k.startsWith("@_xmlns:") && String(attrs[k]).includes("TrackPointExtension")
+      );
+      if (existingKey) {
+        return existingKey.slice("@_xmlns:".length);
       }
-      break;
+      attrs["@_xmlns:gpxtpx"] = "http://www.garmin.com/xmlschemas/TrackPointExtension/v1";
+      return "gpxtpx";
     }
   }
+  return "gpxtpx";
 }
 
 function updateTimeNode(timeNode, timeMs) {
@@ -283,6 +289,7 @@ function parseTrackPointsFromXML(xml) {
 
 function adjustGPXFromXML(xml, adjustmentSeconds) {
   const { gpx, points } = parseTrackPointsFromXML(xml);
+  const tpxPrefix = ensureGpxTpxNamespace(gpx);
   const totalDistance = points[points.length - 1].distance;
   const totalDistanceKm = totalDistance / 1000;
   const startTime = points[0].originalTime;
@@ -361,6 +368,7 @@ function phdGPXFromXML(xml, laps) {
   });
 
   const { gpx, points } = parseTrackPointsFromXML(xml);
+  const tpxPrefix = ensureGpxTpxNamespace(gpx);
   const gpxTotalDistanceKm = points[points.length - 1].distance / 1000;
   let cumulativeTargetDistance = 0;
 
@@ -393,8 +401,6 @@ function phdGPXFromXML(xml, laps) {
       }
     }
   }
-
-  ensureGpxTpxNamespace(gpx);
 
   // Pass 1: Compute and update new timestamps per lap
   let currentTargetTimeMs = points[0].originalTime;
@@ -468,7 +474,7 @@ function phdGPXFromXML(xml, laps) {
     for (let ptIdx = 0; ptIdx < group.length; ptIdx++) {
       const generatedHR = lapHrs[ptIdx];
       if (generatedHR !== undefined) {
-        setHRInNode(group[ptIdx].node, generatedHR);
+        setHRInNode(group[ptIdx].node, generatedHR, tpxPrefix);
       }
     }
 
@@ -598,6 +604,7 @@ function replicateLapGPXFromXML(xml, laps) {
   });
 
   const { gpx, points } = parseTrackPointsFromXML(xml);
+  const tpxPrefix = ensureGpxTpxNamespace(gpx);
   const lapDistanceMeters = points[points.length - 1].distance;
   const lapDistanceKm = lapDistanceMeters / 1000;
   if (lapDistanceKm <= 0) {
@@ -717,7 +724,7 @@ function replicateLapGPXFromXML(xml, laps) {
       updateTimeNode(timeNode, lapTimeMs);
 
       if (hrSeries && hrSeries[ptIdx] !== undefined) {
-        setHRInNode(clonedNode, hrSeries[ptIdx]);
+        setHRInNode(clonedNode, hrSeries[ptIdx], tpxPrefix);
       }
 
       replicatedNodes.push(clonedNode);
