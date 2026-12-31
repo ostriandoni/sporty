@@ -379,6 +379,7 @@ function editGPXFromXML(xml, options) {
 
   return {
     xml: output,
+    startTimeMs: points[0]?.originalTime ?? null,
     summary: {
       trackPoints: points.length,
       originalDistanceKm: Number(totalDistanceKm.toFixed(2)),
@@ -856,8 +857,16 @@ module.exports = async (req, res) => {
     const newStartTime = getField('newStartTime') || getField('fitNewStartTime');
     const removeEle = getField('removeEle') === 'true';
     const customOutputFilename = getField('outputFilename');
+    const tzOffsetMinRaw = Number(getField('tzOffsetMin'));
+    const tzOffsetMin = Number.isFinite(tzOffsetMinRaw) ? tzOffsetMinRaw : -new Date().getTimezoneOffset();
 
-    const resolveOutputFilename = (ext) => {
+    const formatStampFromMs = (ms) => {
+      const d = new Date(ms + tzOffsetMin * 60000);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}-${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}`;
+    };
+
+    const resolveOutputFilename = (ext, activityStartMs = null) => {
       const cleanedCustom = String(customOutputFilename || '')
         .trim()
         .replace(/[\r\n\t\x00-\x1f\x7f"\\/;:*?<>|]+/g, '_');
@@ -865,10 +874,16 @@ module.exports = async (req, res) => {
         const stem = cleanedCustom.replace(/\.(gpx|fit)$/i, '').trim() || 'edited';
         return `${stem}.${ext}`;
       }
-      const now = new Date();
-      const pad = (n) => String(n).padStart(2, '0');
-      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-      return `powergpx-${stamp}.${ext}`;
+      if (options.newStartTime) {
+        const m = String(options.newStartTime).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/);
+        if (m) {
+          return `powergpx-${m[1]}${m[2]}${m[3]}-${m[4]}${m[5]}${m[6] || '00'}.${ext}`;
+        }
+      }
+      if (activityStartMs !== null && Number.isFinite(activityStartMs)) {
+        return `powergpx-${formatStampFromMs(activityStartMs)}.${ext}`;
+      }
+      return `powergpx-${formatStampFromMs(Date.now())}.${ext}`;
     };
 
     const options = {};
@@ -904,7 +919,14 @@ module.exports = async (req, res) => {
       }
 
       const modifiedBuffer = await editFITFile(fileBuffer, fitOptions);
-      const outputFilename = resolveOutputFilename('fit');
+      let fitStartMs = null;
+      if (!options.newStartTime) {
+        try {
+          const fitInfo = await inspectFITFile(modifiedBuffer);
+          if (fitInfo?.earliestTimestamp) fitStartMs = new Date(fitInfo.earliestTimestamp).getTime();
+        } catch { }
+      }
+      const outputFilename = resolveOutputFilename('fit', fitStartMs);
 
       res.status(200);
       res.setHeader('Content-Type', 'application/octet-stream');
@@ -914,7 +936,7 @@ module.exports = async (req, res) => {
     } else {
       const xml = fileBuffer.toString('utf8');
       const result = editGPXFromXML(xml, options);
-      const outputFilename = resolveOutputFilename('gpx');
+      const outputFilename = resolveOutputFilename('gpx', result.startTimeMs);
 
       return res.status(200).json({
         ok: true,

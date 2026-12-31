@@ -1472,11 +1472,29 @@
     }
 
     function buildDefaultPowerGpxFilename(ext = 'gpx') {
-      const now = new Date();
+      const rawNew = els.beNewStart?.value;
+      if (rawNew) {
+        const m = rawNew.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
+        if (m) {
+          return `powergpx-${m[1]}${m[2]}${m[3]}-${m[4]}${m[5]}${m[6] || '00'}.${ext}`;
+        }
+      }
+      const refDate = beOriginalValues?.startTime ? new Date(beOriginalValues.startTime) : new Date();
+      const d = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
       const pad = (n) => String(n).padStart(2, '0');
-      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
       return `powergpx-${stamp}.${ext}`;
     }
+
+    function updateBeFilenamePlaceholder() {
+      const outNameEl = document.getElementById('be-output-filename');
+      if (outNameEl) {
+        outNameEl.placeholder = buildDefaultPowerGpxFilename(beOriginalValues?.isFit ? 'fit' : 'gpx');
+      }
+    }
+
+    els.beNewStart?.addEventListener('input', updateBeFilenamePlaceholder);
+    els.beNewStart?.addEventListener('change', updateBeFilenamePlaceholder);
 
     const beTimezoneEl = document.getElementById('be-timezone');
     if (beTimezoneEl) {
@@ -1623,10 +1641,7 @@
             ? `${info.name} (${info.sizeKb} KB) • FIT activity`
             : `${info.name} (${info.sizeKb} KB) • ${info.timeCount} time points`;
         }
-        const outNameEl = document.getElementById('be-output-filename');
-        if (outNameEl) {
-          outNameEl.placeholder = buildDefaultPowerGpxFilename(isFit ? 'fit' : 'gpx');
-        }
+        updateBeFilenamePlaceholder();
 
         // Hide Trim Distance and Elevation sections for FIT files (not supported)
         if (els.beTrimSection) {
@@ -1752,6 +1767,7 @@
         }
         if (!isFit && removeEle) fd.append('removeEle', 'true');
         if (customOutputName) fd.append('outputFilename', customOutputName);
+        fd.append('tzOffsetMin', String(-new Date().getTimezoneOffset()));
 
         if (isFit) {
           const res = await fetch('/api/basic-editor', {
