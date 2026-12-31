@@ -86,9 +86,36 @@
     return null;
   }
 
+  function repairMissingXmlNamespaces(xmlString) {
+    const nsMap = {
+      gpxtpx: 'http://www.garmin.com/xmlschemas/TrackPointExtension/v1',
+      ns3: 'http://www.garmin.com/xmlschemas/TrackPointExtension/v1',
+      ns2: 'http://www.garmin.com/xmlschemas/GpxExtensions/v3',
+      ns1: 'http://www.cluetrust.com/XML/GPXDATA/1/0'
+    };
+    return xmlString.replace(/<gpx\b([^>]*)>/i, (full, attrs) => {
+      let extra = '';
+      for (const [prefix, uri] of Object.entries(nsMap)) {
+        const hasPrefixUsage = new RegExp(`<${prefix}:`).test(xmlString);
+        const hasDecl = new RegExp(`xmlns:${prefix}\\s*=`).test(attrs);
+        if (hasPrefixUsage && !hasDecl) {
+          extra += ` xmlns:${prefix}="${uri}"`;
+        }
+      }
+      return extra ? `<gpx${attrs}${extra}>` : full;
+    });
+  }
+
   function parseGPX(xmlString, fileName = 'Activity.gpx') {
     const parser = new DOMParser();
-    const xmlDoc = parser.parseFromString(xmlString, 'application/xml');
+    let xmlDoc = parser.parseFromString(xmlString, 'application/xml');
+
+    if (xmlDoc.querySelector('parsererror')) {
+      const repaired = repairMissingXmlNamespaces(xmlString);
+      if (repaired !== xmlString) {
+        xmlDoc = parser.parseFromString(repaired, 'application/xml');
+      }
+    }
 
     if (xmlDoc.querySelector('parsererror')) {
       throw new Error('Invalid or corrupted GPX XML file.');

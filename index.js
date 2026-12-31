@@ -102,12 +102,15 @@ function setHRInNode(node, newHR, preferredPrefix = "gpxtpx") {
   }
 }
 
-function ensureGpxTpxNamespace(gpx) {
+function ensureGpxTpxNamespace(gpx, rawXml = "") {
   if (!Array.isArray(gpx)) return "gpxtpx";
   for (const node of gpx) {
     if (node && typeof node === "object" && node.gpx) {
       if (!node[":@"]) node[":@"] = {};
       const attrs = node[":@"];
+      if (rawXml.includes("gpxtpx:") && !attrs["@_xmlns:gpxtpx"]) {
+        attrs["@_xmlns:gpxtpx"] = "http://www.garmin.com/xmlschemas/TrackPointExtension/v1";
+      }
       const existingKey = Object.keys(attrs).find(
         (k) => k.startsWith("@_xmlns:") && String(attrs[k]).includes("TrackPointExtension")
       );
@@ -289,7 +292,7 @@ function parseTrackPointsFromXML(xml) {
 
 function adjustGPXFromXML(xml, adjustmentSeconds) {
   const { gpx, points } = parseTrackPointsFromXML(xml);
-  const tpxPrefix = ensureGpxTpxNamespace(gpx);
+  const tpxPrefix = ensureGpxTpxNamespace(gpx, xml);
   const totalDistance = points[points.length - 1].distance;
   const totalDistanceKm = totalDistance / 1000;
   const startTime = points[0].originalTime;
@@ -368,7 +371,7 @@ function phdGPXFromXML(xml, laps) {
   });
 
   const { gpx, points } = parseTrackPointsFromXML(xml);
-  const tpxPrefix = ensureGpxTpxNamespace(gpx);
+  const tpxPrefix = ensureGpxTpxNamespace(gpx, xml);
   const gpxTotalDistanceKm = points[points.length - 1].distance / 1000;
   let cumulativeTargetDistance = 0;
 
@@ -604,7 +607,7 @@ function replicateLapGPXFromXML(xml, laps) {
   });
 
   const { gpx, points } = parseTrackPointsFromXML(xml);
-  const tpxPrefix = ensureGpxTpxNamespace(gpx);
+  const tpxPrefix = ensureGpxTpxNamespace(gpx, xml);
   const lapDistanceMeters = points[points.length - 1].distance;
   const lapDistanceKm = lapDistanceMeters / 1000;
   if (lapDistanceKm <= 0) {
