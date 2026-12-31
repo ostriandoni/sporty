@@ -855,6 +855,21 @@ module.exports = async (req, res) => {
     const trimDistanceKm = getField('trimDistanceKm');
     const newStartTime = getField('newStartTime') || getField('fitNewStartTime');
     const removeEle = getField('removeEle') === 'true';
+    const customOutputFilename = getField('outputFilename');
+
+    const resolveOutputFilename = (ext) => {
+      const cleanedCustom = String(customOutputFilename || '')
+        .trim()
+        .replace(/[\r\n\t\x00-\x1f\x7f"\\/;:*?<>|]+/g, '_');
+      if (cleanedCustom) {
+        const stem = cleanedCustom.replace(/\.(gpx|fit)$/i, '').trim() || 'edited';
+        return `${stem}.${ext}`;
+      }
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      return `powergpx-${stamp}.${ext}`;
+    };
 
     const options = {};
     if (name !== undefined && name !== '') options.name = name;
@@ -889,7 +904,7 @@ module.exports = async (req, res) => {
       }
 
       const modifiedBuffer = await editFITFile(fileBuffer, fitOptions);
-      const outputFilename = originalFilename.replace(/\.fit$/i, '_edited.fit');
+      const outputFilename = resolveOutputFilename('fit');
 
       res.status(200);
       res.setHeader('Content-Type', 'application/octet-stream');
@@ -899,7 +914,7 @@ module.exports = async (req, res) => {
     } else {
       const xml = fileBuffer.toString('utf8');
       const result = editGPXFromXML(xml, options);
-      const outputFilename = originalFilename.replace(/\.gpx$/i, '_edited.gpx');
+      const outputFilename = resolveOutputFilename('gpx');
 
       return res.status(200).json({
         ok: true,

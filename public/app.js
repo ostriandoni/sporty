@@ -1471,6 +1471,13 @@
       return `${normalized}${offset}`;
     }
 
+    function buildDefaultPowerGpxFilename(ext = 'gpx') {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      return `powergpx-${stamp}.${ext}`;
+    }
+
     const beTimezoneEl = document.getElementById('be-timezone');
     if (beTimezoneEl) {
       const localOpt = beTimezoneEl.querySelector('option[value="local"]');
@@ -1616,6 +1623,10 @@
             ? `${info.name} (${info.sizeKb} KB) • FIT activity`
             : `${info.name} (${info.sizeKb} KB) • ${info.timeCount} time points`;
         }
+        const outNameEl = document.getElementById('be-output-filename');
+        if (outNameEl) {
+          outNameEl.placeholder = buildDefaultPowerGpxFilename(isFit ? 'fit' : 'gpx');
+        }
 
         // Hide Trim Distance and Elevation sections for FIT files (not supported)
         if (els.beTrimSection) {
@@ -1687,6 +1698,8 @@
       els.beTrimCustom.classList.remove('border-rose-500');
       els.beCreatorSelect.value = '';
       els.beCreatorCustom.value = '';
+      const outNameEl = document.getElementById('be-output-filename');
+      if (outNameEl) outNameEl.value = '';
       showToast('All fields reset.', 'info');
     });
 
@@ -1723,6 +1736,7 @@
       const tzValue = document.getElementById('be-timezone')?.value || 'local';
       const newStartTime = buildStartTimeWithTimezone(rawNewStartTime, tzValue);
       const removeEle = els.beRemoveEle?.checked || false;
+      const customOutputName = document.getElementById('be-output-filename')?.value.trim() || '';
 
       try {
         showToast(`Applying Basic Editor changes to ${isFit ? 'FIT' : 'GPX'}...`, 'info');
@@ -1737,6 +1751,7 @@
           fd.append('fitNewStartTime', newStartTime); // backward-compatible dengan backend lama
         }
         if (!isFit && removeEle) fd.append('removeEle', 'true');
+        if (customOutputName) fd.append('outputFilename', customOutputName);
 
         if (isFit) {
           const res = await fetch('/api/basic-editor', {
@@ -1750,7 +1765,11 @@
           }
 
           const blob = await res.blob();
-          const fitName = file.name.replace(/\.fit$/i, '_edited.fit');
+          const cd = res.headers.get('Content-Disposition') || '';
+          const cdMatch = cd.match(/filename="([^"]+)"/i);
+          const fitName = cdMatch?.[1] || (customOutputName
+            ? `${customOutputName.replace(/\.(gpx|fit)$/i, '')}.fit`
+            : buildDefaultPowerGpxFilename('fit'));
 
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
