@@ -68,7 +68,10 @@
       replicator: document.getElementById('panel-replicator'),
       'basic-editor': document.getElementById('panel-basic-editor'),
       'gpx-to-fit': document.getElementById('panel-gpx-to-fit'),
-      'gpx-to-png': document.getElementById('panel-gpx-to-png')
+      'gpx-to-png': document.getElementById('panel-gpx-to-png'),
+      'fit-to-gpx': document.getElementById('panel-fit-to-gpx'),
+      sanitizer: document.getElementById('panel-sanitizer'),
+      'privacy-crop': document.getElementById('panel-privacy-crop')
     },
     formAdjust: document.getElementById('form-adjust'),
     adjustFile: document.getElementById('adjust-file'),
@@ -148,6 +151,38 @@
     gfDeviceName: document.getElementById('gf-device-name'),
     gfCustomDeviceContainer: document.getElementById('gf-custom-device-container'),
     gfCustomDevice: document.getElementById('gf-custom-device'),
+    // FIT to GPX Converter
+    formFitToGpx: document.getElementById('form-fit-to-gpx'),
+    fgFitFile: document.getElementById('fg-fit-file'),
+    fgFitMeta: document.getElementById('fg-fit-meta'),
+    fgActivityName: document.getElementById('fg-activity-name'),
+    fgActivityType: document.getElementById('fg-activity-type'),
+    fgCreator: document.getElementById('fg-creator'),
+    // Sanitizer & Auto-Fixer
+    formSanitizer: document.getElementById('form-sanitizer'),
+    sanFile: document.getElementById('san-file'),
+    sanFileMeta: document.getElementById('san-file-meta'),
+    sanMaxSpeed: document.getElementById('san-max-speed'),
+    sanFixSpikes: document.getElementById('san-fix-spikes'),
+    sanFixTimestamps: document.getElementById('san-fix-timestamps'),
+    sanFixElevation: document.getElementById('san-fix-elevation'),
+    sanDemLookup: document.getElementById('san-dem-lookup'),
+    sanScanBtn: document.getElementById('san-scan-btn'),
+    sanReportBox: document.getElementById('san-report-box'),
+    sanReportBadge: document.getElementById('san-report-badge'),
+    sanReportStats: document.getElementById('san-report-stats'),
+    sanReportSamples: document.getElementById('san-report-samples'),
+    // Privacy Zone
+    formPrivacyCrop: document.getElementById('form-privacy-crop'),
+    pcFile: document.getElementById('pc-file'),
+    pcFileMeta: document.getElementById('pc-file-meta'),
+    pcMode: document.getElementById('pc-mode'),
+    pcBasis: document.getElementById('pc-basis'),
+    pcStartMeters: document.getElementById('pc-start-meters'),
+    pcEndMeters: document.getElementById('pc-end-meters'),
+    pcPreviewBox: document.getElementById('pc-preview-box'),
+    pcPreviewStats: document.getElementById('pc-preview-stats'),
+    pcPreviewBtn: document.getElementById('pc-preview-btn'),
     resultBox: document.getElementById('result-box'),
     resultFilename: document.getElementById('result-filename'),
     resultSummary: document.getElementById('result-summary'),
@@ -218,15 +253,15 @@
     }
   }
 
-  const VALID_TOOLS = ['adjust', 'phd', 'merge', 'analyzer', 'replicator', 'basic-editor', 'gpx-to-fit', 'gpx-to-png'];
+  const VALID_TOOLS = ['adjust', 'phd', 'merge', 'analyzer', 'replicator', 'basic-editor', 'gpx-to-fit', 'gpx-to-png', 'fit-to-gpx', 'sanitizer', 'privacy-crop'];
 
   function isToolCompatible(toolName, isFit) {
     if (!toolName || !els.panels[toolName]) return false;
     if (isFit === null || isFit === undefined) return false;
     if (isFit) {
-      return toolName === 'analyzer' || toolName === 'basic-editor';
+      return toolName === 'analyzer' || toolName === 'basic-editor' || toolName === 'fit-to-gpx' || toolName === 'sanitizer' || toolName === 'privacy-crop';
     }
-    return true;
+    return toolName !== 'fit-to-gpx';
   }
 
   function getRequestedToolFromURL() {
@@ -307,7 +342,10 @@
       replicator: 'TOOL: LAP REPLICATOR',
       'basic-editor': 'TOOL: BASIC EDITOR',
       'gpx-to-fit': 'TOOL: GPX TO FIT CONVERTER',
-      'gpx-to-png': 'TOOL: GPX TO PNG'
+      'gpx-to-png': 'TOOL: GPX TO PNG',
+      'fit-to-gpx': 'TOOL: FIT TO GPX CONVERTER',
+      sanitizer: 'TOOL: GPX / FIT SANITIZER',
+      'privacy-crop': 'TOOL: PRIVACY ZONE'
     };
     els.workspaceBadge.textContent = labels[toolName] || toolName.toUpperCase();
 
@@ -325,7 +363,10 @@
       'replicator': 'panel-replicator',
       'basic-editor': 'panel-basic-editor',
       'gpx-to-fit': 'panel-gpx-to-fit',
-      'gpx-to-png': 'panel-gpx-to-png'
+      'gpx-to-png': 'panel-gpx-to-png',
+      'fit-to-gpx': 'panel-fit-to-gpx',
+      sanitizer: 'panel-sanitizer',
+      'privacy-crop': 'panel-privacy-crop'
     };
     const activePanel = document.getElementById(panelIdMap[toolName] || 'panel-' + toolName);
     if (activePanel) {
@@ -568,7 +609,7 @@
         disabled = true;
       } else if (!isToolCompatible(tool, isFit)) {
         disabled = true;
-        reason = 'Needs GPX';
+        reason = isFit ? 'Needs GPX' : 'Needs FIT';
       }
 
       card.disabled = disabled;
@@ -763,6 +804,30 @@
         break;
       case 'gpx-to-png':
         loadGpxToImageFile(file);
+        break;
+      case 'fit-to-gpx':
+        if (els.fgFitFile) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          els.fgFitFile.files = dt.files;
+          els.fgFitFile.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        break;
+      case 'sanitizer':
+        if (els.sanFile) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          els.sanFile.files = dt.files;
+          els.sanFile.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        break;
+      case 'privacy-crop':
+        if (els.pcFile) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          els.pcFile.files = dt.files;
+          els.pcFile.dispatchEvent(new Event('change', { bubbles: true }));
+        }
         break;
       case 'adjust':
         if (els.adjustFile) {
@@ -1963,8 +2028,304 @@
       }
     });
 
+    // FIT to GPX Converter events
+    els.fgFitFile?.addEventListener('change', () => {
+      const file = els.fgFitFile.files?.[0];
+      if (!file) {
+        if (els.fgFitMeta) els.fgFitMeta.textContent = '';
+        return;
+      }
+      const sizeKb = (file.size / 1024).toFixed(1);
+      const dist = state.activeFileMeta?.distanceKm ? ` • ${state.activeFileMeta.distanceKm.toFixed(2)} km` : '';
+      if (els.fgFitMeta) {
+        els.fgFitMeta.textContent = `${file.name} (${sizeKb} KB${dist})`;
+      }
+      if (els.fgActivityName && !els.fgActivityName.value && state.activeFileMeta?.name) {
+        els.fgActivityName.placeholder = state.activeFileMeta.name;
+      }
+      if (els.fgCreator && !els.fgCreator.value && state.activeFileMeta?.creator) {
+        els.fgCreator.placeholder = state.activeFileMeta.creator;
+      }
+      setActiveFile(file, true);
+    });
+
+    els.formFitToGpx?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = els.fgFitFile?.files?.[0] || state.activeFile;
+      if (!file) return showToast('Please select a FIT file first.', 'error');
+
+      try {
+        showToast('Converting FIT to GPX...', 'info');
+        const fd = new FormData();
+        fd.append('fit', file);
+        const name = els.fgActivityName?.value.trim();
+        const type = els.fgActivityType?.value.trim();
+        const creator = els.fgCreator?.value.trim();
+        if (name) fd.append('name', name);
+        if (type) fd.append('type', type);
+        if (creator) fd.append('creator', creator);
+
+        const data = await postFormData('/api/fit-to-gpx', fd);
+        showResult(data.filename, data.summary, data.xml);
+        showToast('FIT to GPX conversion completed.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
     renderReplicatorRows(els.repLapCount?.value || 3);
     bindGpxToImageEvents();
+    bindSanitizerEvents();
+    bindPrivacyCropEvents();
+  }
+
+  function renderPrivacyPreview(report) {
+    if (!els.pcPreviewBox || !els.pcPreviewStats || !report) return;
+    els.pcPreviewBox.classList.remove('hidden');
+    const items = [
+      { label: 'Start Zone Pts', val: report.startAffected },
+      { label: 'End Zone Pts', val: report.endAffected },
+      { label: 'Output Points', val: `${report.outputPoints} / ${report.totalPoints}` },
+      { label: 'Distance', val: `${report.originalDistanceKm} → ${report.outputDistanceKm} km` }
+    ];
+    els.pcPreviewStats.innerHTML = items.map((item) => `
+      <div class="rounded-[6px] bg-white dark:bg-rc-surface border border-slate-200 dark:border-rc-hairline p-2.5">
+        <div class="text-[11px] text-slate-500 dark:text-rc-mute">${item.label}</div>
+        <div class="text-sm font-semibold text-slate-900 dark:text-rc-ink mt-0.5">${item.val}</div>
+      </div>
+    `).join('');
+  }
+
+  function buildPrivacyFormData(file, inspectOnly = false) {
+    const fd = new FormData();
+    fd.append('gpx', file);
+    if (inspectOnly) fd.append('inspectOnly', 'true');
+    fd.append('mode', els.pcMode?.value || 'crop');
+    fd.append('basis', els.pcBasis?.value || 'radius');
+    fd.append('startMeters', els.pcStartMeters?.value || '200');
+    fd.append('endMeters', els.pcEndMeters?.value || '200');
+    return fd;
+  }
+
+  function bindPrivacyCropEvents() {
+    if (!els.formPrivacyCrop) return;
+
+    document.querySelectorAll('.pc-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [target, val] = (btn.getAttribute('data-pc-preset') || '').split(':');
+        if (target === 'start' && els.pcStartMeters) els.pcStartMeters.value = val;
+        if (target === 'end' && els.pcEndMeters) els.pcEndMeters.value = val;
+      });
+    });
+
+    els.pcFile?.addEventListener('change', async () => {
+      const file = els.pcFile.files?.[0];
+      if (!file) {
+        if (els.pcFileMeta) els.pcFileMeta.textContent = '';
+        if (els.pcPreviewBox) els.pcPreviewBox.classList.add('hidden');
+        return;
+      }
+      const isFit = file.name.toLowerCase().endsWith('.fit');
+      if (els.pcFileMeta) {
+        els.pcFileMeta.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB) • ${isFit ? 'FIT' : 'GPX'}`;
+      }
+      setActiveFile(file, isFit);
+      try {
+        const data = await postFormData('/api/privacy-crop', buildPrivacyFormData(file, true));
+        renderPrivacyPreview(data.report);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    els.pcPreviewBtn?.addEventListener('click', async () => {
+      const file = els.pcFile?.files?.[0] || state.activeFile;
+      if (!file) return showToast('Please select a GPX or FIT file first.', 'error');
+      try {
+        const data = await postFormData('/api/privacy-crop', buildPrivacyFormData(file, true));
+        renderPrivacyPreview(data.report);
+        showToast('Privacy preview updated.', 'info');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    els.formPrivacyCrop.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = els.pcFile?.files?.[0] || state.activeFile;
+      if (!file) return showToast('Please select a GPX or FIT file first.', 'error');
+      const isFit = file.name.toLowerCase().endsWith('.fit');
+
+      try {
+        showToast(`Applying privacy zone to ${isFit ? 'FIT' : 'GPX'}...`, 'info');
+        const fd = buildPrivacyFormData(file, false);
+
+        if (isFit) {
+          const res = await fetch('/api/privacy-crop', { method: 'POST', body: fd });
+          if (!res.ok) {
+            const errData = await res.json();
+            throw new Error(errData.error || `Privacy zone failed (${res.status})`);
+          }
+          const reportHeader = res.headers.get('X-Privacy-Report');
+          const report = reportHeader ? JSON.parse(reportHeader) : null;
+          if (report) renderPrivacyPreview(report);
+
+          const blob = await res.blob();
+          const fitName = file.name.replace(/\.fit$/i, '_privacy.fit');
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fitName;
+          a.click();
+          URL.revokeObjectURL(url);
+
+          showResult(fitName, report || { message: 'FIT privacy zone applied' }, '', blob);
+          showToast('FIT privacy zone applied.', 'success');
+        } else {
+          const data = await postFormData('/api/privacy-crop', fd);
+          if (data.report) renderPrivacyPreview(data.report);
+          showResult(data.filename, data.report || data.summary, data.xml);
+          showToast('GPX privacy zone applied.', 'success');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  }
+
+  function renderSanitizerReport(report) {
+    if (!els.sanReportBox || !report) return;
+    els.sanReportBox.classList.remove('hidden');
+
+    if (els.sanReportBadge) {
+      const hasIssues = report.totalAnomalies > 0;
+      els.sanReportBadge.textContent = hasIssues
+        ? `${report.totalAnomalies} anomalies detected`
+        : 'Clean (0 anomalies)';
+      els.sanReportBadge.className = hasIssues
+        ? 'text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-amber-500/15 text-amber-700 dark:text-rc-yellow border border-amber-500/30'
+        : 'text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-emerald-500/15 text-emerald-700 dark:text-rc-green border border-emerald-500/30';
+    }
+
+    if (els.sanReportStats) {
+      const stats = [
+        { label: 'GPS Spikes', val: report.spikesRemoved },
+        { label: 'Duplicate Times', val: report.duplicateTimestampsFixed },
+        { label: 'Backward Times', val: report.backwardTimestampsFixed },
+        { label: 'Missing Elevation', val: report.missingElevationCount }
+      ];
+      els.sanReportStats.innerHTML = stats.map((s) => `
+        <div class="rounded-[6px] bg-white dark:bg-rc-surface border border-slate-200 dark:border-rc-hairline p-2.5">
+          <div class="text-[11px] text-slate-500 dark:text-rc-mute">${s.label}</div>
+          <div class="text-sm font-semibold text-slate-900 dark:text-rc-ink mt-0.5">${s.val}</div>
+        </div>
+      `).join('');
+    }
+
+    if (els.sanReportSamples) {
+      const samples = Array.isArray(report.samples) ? report.samples : [];
+      if (samples.length > 0) {
+        const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        els.sanReportSamples.innerHTML = samples.map((s) =>
+          `<div>• [${esc(s.type)}] pt #${s.index}: ${esc(s.detail)}</div>`
+        ).join('');
+        els.sanReportSamples.classList.remove('hidden');
+      } else {
+        els.sanReportSamples.innerHTML = '';
+        els.sanReportSamples.classList.add('hidden');
+      }
+    }
+  }
+
+  function buildSanitizerFormData(file, inspectOnly = false) {
+    const fd = new FormData();
+    fd.append('gpx', file);
+    if (inspectOnly) fd.append('inspectOnly', 'true');
+    fd.append('maxSpeedKmh', els.sanMaxSpeed?.value || '45');
+    fd.append('fixSpikes', String(els.sanFixSpikes?.checked !== false));
+    fd.append('fixTimestamps', String(els.sanFixTimestamps?.checked !== false));
+    fd.append('fixElevation', String(els.sanFixElevation?.checked !== false));
+    fd.append('demLookup', String(Boolean(els.sanDemLookup?.checked)));
+    return fd;
+  }
+
+  function bindSanitizerEvents() {
+    if (!els.formSanitizer) return;
+
+    els.sanFile?.addEventListener('change', async () => {
+      const file = els.sanFile.files?.[0];
+      if (!file) {
+        if (els.sanFileMeta) els.sanFileMeta.textContent = '';
+        if (els.sanReportBox) els.sanReportBox.classList.add('hidden');
+        return;
+      }
+      const isFit = file.name.toLowerCase().endsWith('.fit');
+      if (els.sanFileMeta) {
+        els.sanFileMeta.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB) • ${isFit ? 'FIT' : 'GPX'}`;
+      }
+      setActiveFile(file, isFit);
+      try {
+        const data = await postFormData('/api/sanitizer', buildSanitizerFormData(file, true));
+        renderSanitizerReport(data.report);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    els.sanScanBtn?.addEventListener('click', async () => {
+      const file = els.sanFile?.files?.[0] || state.activeFile;
+      if (!file) return showToast('Please select a GPX or FIT file first.', 'error');
+      try {
+        showToast('Scanning for anomalies...', 'info');
+        const data = await postFormData('/api/sanitizer', buildSanitizerFormData(file, true));
+        renderSanitizerReport(data.report);
+        showToast('Anomaly scan completed.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    els.formSanitizer.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = els.sanFile?.files?.[0] || state.activeFile;
+      if (!file) return showToast('Please select a GPX or FIT file first.', 'error');
+      const isFit = file.name.toLowerCase().endsWith('.fit');
+
+      try {
+        showToast(`Sanitizing ${isFit ? 'FIT' : 'GPX'} file...`, 'info');
+        const fd = buildSanitizerFormData(file, false);
+
+        if (isFit) {
+          const res = await fetch('/api/sanitizer', { method: 'POST', body: fd });
+          if (!res.ok) {
+            const errData = await res.json();
+            throw new Error(errData.error || `Sanitize failed (${res.status})`);
+          }
+          const reportHeader = res.headers.get('X-Sanitizer-Report');
+          const report = reportHeader ? JSON.parse(reportHeader) : null;
+          if (report) renderSanitizerReport(report);
+
+          const blob = await res.blob();
+          const fitName = file.name.replace(/\.fit$/i, '_sanitized.fit');
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fitName;
+          a.click();
+          URL.revokeObjectURL(url);
+
+          showResult(fitName, report || { message: 'FIT sanitized successfully' }, '', blob);
+          showToast('FIT sanitized successfully.', 'success');
+        } else {
+          const data = await postFormData('/api/sanitizer', fd);
+          if (data.report) renderSanitizerReport(data.report);
+          showResult(data.filename, data.report || data.summary, data.xml);
+          showToast('GPX sanitized successfully.', 'success');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
   }
 
   // =========================================================================
